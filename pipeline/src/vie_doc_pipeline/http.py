@@ -7,6 +7,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 
 import urllib3
 from urllib3.exceptions import HTTPError, MaxRetryError
@@ -25,6 +26,7 @@ class HttpRequestConfig:
     backoff_factor: float = 1.0
     backoff_max_seconds: float = 30.0
     backoff_jitter_seconds: float = 0.5
+    text_encoding: str = "utf-8"
 
     def to_retry_policy(self) -> Retry:
         """Create fresh urllib3 retry state for one request."""
@@ -61,10 +63,19 @@ class TransientHttpError(RuntimeError):
         super().__init__(f"GET {url} failed after {attempts} attempts: {cause}")
         self.url = url
         self.attempts = attempts
+        self.cause = cause
 
 
-class RequestGate:
-    """Reserve evenly spaced request starts across a worker pool."""
+class RequestStartScheduler(Protocol):
+    """Schedule request starts according to a configured pacing policy."""
+
+    def wait_for_start(self) -> None:
+        """Wait until the next request may start."""
+        ...
+
+
+class ThreadSafeRequestStartScheduler:
+    """Reserve evenly spaced request starts across concurrent workers."""
 
     def __init__(
         self,
@@ -72,39 +83,60 @@ class RequestGate:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self.min_interval_seconds = min_interval_seconds
-        self.clock = clock
-        self.sleep = sleep
+        if min_interval_seconds < 0:
+            raise ValueError("min_interval_seconds must be non-negative")
+        self._min_interval_seconds = min_interval_seconds
+        self._clock = clock
+        self._sleep = sleep
         self._lock = threading.Lock()
         self._next_start = 0.0
 
-    def wait_for_turn(self) -> None:
-        if not self.min_interval_seconds:
+    def wait_for_start(self) -> None:
+        if not self._min_interval_seconds:
             return
         with self._lock:
-            now = self.clock()
+            now = self._clock()
             start = max(now, self._next_start)
-            self._next_start = start + self.min_interval_seconds
+            self._next_start = start + self._min_interval_seconds
         if delay := start - now:
-            self.sleep(delay)
+            self._sleep(delay)
+
+
+class HttpTransport(Protocol):
+    """Minimal transport capability required by :class:`HttpClient`."""
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        retries: bool,
+        preload_content: bool,
+    ) -> urllib3.BaseHTTPResponse:
+        """Execute one HTTP request."""
+        ...
+
+    def clear(self) -> None:
+        """Release pooled transport resources."""
+        ...
 
 
 class HttpClient:
     """Shared GET client: rate-gated attempts plus urllib3 retry semantics."""
 
-    def __init__(self, policy: HttpRequestConfig) -> None:
-        self.policy = policy
-        self.gate = RequestGate(policy.min_interval_seconds)
-        self.pool = urllib3.PoolManager(
-            maxsize=policy.max_concurrent_requests,
-            num_pools=policy.max_concurrent_requests,
-            timeout=Timeout(connect=10, read=60),
-            headers={"User-Agent": "vie-pipeline/1.0 (research ingestion)"},
-        )
+    def __init__(
+        self,
+        policy: HttpRequestConfig,
+        transport: HttpTransport,
+        scheduler: RequestStartScheduler,
+    ) -> None:
+        self._policy = policy
+        self._transport = transport
+        self._scheduler = scheduler
 
     def fetch_bytes(self, url: str) -> bytes:
         encoded_url = _encode_url(url)
-        retry = self.policy.to_retry_policy()
+        retry = self._policy.to_retry_policy()
         while True:
             try:
                 response = self._request_once(encoded_url)
@@ -120,17 +152,15 @@ class HttpClient:
 
     def _request_once(self, url: str) -> urllib3.BaseHTTPResponse:
         """Make one rate-gated GET attempt; retry policy remains explicit above."""
-        self.gate.wait_for_turn()
-        return self.pool.request("GET", url, retries=False, preload_content=True)
+        self._scheduler.wait_for_start()
+        return self._transport.request("GET", url, retries=False, preload_content=True)
 
     def fetch_text(self, url: str) -> str:
         data = self.fetch_bytes(url)
-        # NLV HTML frequently omits a charset; Latin-1 preserves byte values
-        # better than a lossy UTF-8 guess for its legacy markup.
-        return data.decode("latin-1", errors="replace")
+        return data.decode(self._policy.text_encoding, errors="replace")
 
     def close(self) -> None:
-        self.pool.clear()
+        self._transport.clear()
 
 
 class HttpClientFactory:
@@ -148,7 +178,13 @@ class HttpClientFactory:
             if self._closed:
                 raise RuntimeError("HttpClientFactory is already closed")
             if self._client is None:
-                self._client = HttpClient(self._policy)
+                self._client = HttpClient(
+                    self._policy,
+                    transport=_create_transport(self._policy),
+                    scheduler=ThreadSafeRequestStartScheduler(
+                        self._policy.min_interval_seconds
+                    ),
+                )
             return self._client
 
     def close(self) -> None:
@@ -195,6 +231,15 @@ def _advance_retry(
         return retry.increment(method="GET", url=url, response=response, error=error)
     except MaxRetryError as exhausted:
         raise TransientHttpError(url, len(retry.history) + 1, exhausted.reason) from exhausted
+
+
+def _create_transport(policy: HttpRequestConfig) -> HttpTransport:
+    return urllib3.PoolManager(
+        maxsize=policy.max_concurrent_requests,
+        num_pools=policy.max_concurrent_requests,
+        timeout=Timeout(connect=10, read=60),
+        headers={"User-Agent": "vie-pipeline/1.0 (research ingestion)"},
+    )
 
 
 def _response_data(url: str, response: urllib3.BaseHTTPResponse) -> bytes:

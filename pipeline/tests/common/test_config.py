@@ -33,8 +33,16 @@ class PipelineConfigTest(unittest.TestCase):
 
     def test_parse_http_requests_uses_explicit_request_names(self) -> None:
         self.assertEqual(
-            _parse_http_requests({"max_concurrent_requests": 2, "min_interval_seconds": 1.0}),
-            HttpRequestConfig(max_concurrent_requests=2, min_interval_seconds=1.0),
+            _parse_http_requests({
+                "max_concurrent_requests": 2,
+                "min_interval_seconds": 1.0,
+                "text_encoding": "latin-1",
+            }),
+            HttpRequestConfig(
+                max_concurrent_requests=2,
+                min_interval_seconds=1.0,
+                text_encoding="latin-1",
+            ),
         )
 
     def test_loaded_config_carries_exact_toml(self) -> None:

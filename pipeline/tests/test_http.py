@@ -1,9 +1,10 @@
 import unittest
+from unittest.mock import Mock
 
-from vie_doc_pipeline.http import HttpRequestConfig, RequestGate
+from vie_doc_pipeline.http import HttpClient, HttpRequestConfig, ThreadSafeRequestStartScheduler
 
 
-class RequestGateTest(unittest.TestCase):
+class RequestSchedulerTest(unittest.TestCase):
     def test_reserves_evenly_spaced_request_starts(self) -> None:
         now = [0.0]
         sleeps: list[float] = []
@@ -12,15 +13,33 @@ class RequestGateTest(unittest.TestCase):
             sleeps.append(delay)
             now[0] += delay
 
-        gate = RequestGate(1.0, clock=lambda: now[0], sleep=sleep)
-        gate.wait_for_turn()
-        gate.wait_for_turn()
-        gate.wait_for_turn()
+        scheduler = ThreadSafeRequestStartScheduler(1.0, clock=lambda: now[0], sleep=sleep)
+        scheduler.wait_for_start()
+        scheduler.wait_for_start()
+        scheduler.wait_for_start()
 
         self.assertEqual(sleeps, [1.0, 1.0])
 
     def test_retry_policy_uses_the_configured_attempt_budget(self) -> None:
         policy = HttpRequestConfig(max_attempts=4, backoff_factor=0.5)
 
-        self.assertEqual(policy.to_retry_policy().total, 3)
-        self.assertEqual(policy.to_retry_policy().backoff_factor, 0.5)
+        retry = policy.to_retry_policy()
+
+        self.assertEqual(retry.total, 3)
+        self.assertEqual(retry.backoff_factor, 0.5)
+
+    def test_client_uses_injected_transport_and_scheduler(self) -> None:
+        response = Mock(status=200, headers={}, data=b"caf\xe9")
+        transport = Mock()
+        transport.request.return_value = response
+        scheduler = Mock()
+        client = HttpClient(
+            HttpRequestConfig(text_encoding="latin-1"),
+            transport=transport,
+            scheduler=scheduler,
+        )
+
+        self.assertEqual(client.fetch_text("https://example.test/issue"), "café")
+        transport.request.assert_called_once()
+        scheduler.wait_for_start.assert_called_once_with()
+        response.release_conn.assert_called_once_with()
