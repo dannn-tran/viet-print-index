@@ -1,7 +1,11 @@
 import unittest
 from unittest.mock import Mock
 
-from vie_doc_pipeline.http import HttpClient, HttpRequestConfig, ThreadSafeRequestStartScheduler
+from vie_doc_pipeline.http import (
+    HttpClient,
+    RetryPolicyFactory,
+    ThreadSafeRequestStartScheduler,
+)
 
 
 class RequestSchedulerTest(unittest.TestCase):
@@ -21,9 +25,13 @@ class RequestSchedulerTest(unittest.TestCase):
         self.assertEqual(sleeps, [1.0, 1.0])
 
     def test_retry_policy_uses_the_configured_attempt_budget(self) -> None:
-        policy = HttpRequestConfig(max_attempts=4, backoff_factor=0.5)
-
-        retry = policy.to_retry_policy()
+        retry_factory = RetryPolicyFactory(
+            max_attempts=4,
+            backoff_factor=0.5,
+            backoff_max_seconds=10.0,
+            backoff_jitter_seconds=0.0,
+        )
+        retry = retry_factory.create()
 
         self.assertEqual(retry.total, 3)
         self.assertEqual(retry.backoff_factor, 0.5)
@@ -34,7 +42,13 @@ class RequestSchedulerTest(unittest.TestCase):
         transport.request.return_value = response
         scheduler = Mock()
         client = HttpClient(
-            HttpRequestConfig(response_text_encoding="latin-1"),
+            retry_policy_factory=RetryPolicyFactory(
+                max_attempts=1,
+                backoff_factor=0.0,
+                backoff_max_seconds=0.0,
+                backoff_jitter_seconds=0.0,
+            ),
+            response_text_encoding="latin-1",
             transport=transport,
             scheduler=scheduler,
         )

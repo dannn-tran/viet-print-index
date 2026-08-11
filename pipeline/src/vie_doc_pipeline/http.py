@@ -28,8 +28,18 @@ class HttpRequestConfig:
     backoff_jitter_seconds: float = 0.5
     response_text_encoding: str = "utf-8"
 
-    def to_retry_policy(self) -> Retry:
-        """Create fresh urllib3 retry state for one request."""
+
+@dataclass(frozen=True)
+class RetryPolicyFactory:
+    """Create fresh urllib3 retry state from one configured retry policy."""
+
+    max_attempts: int
+    backoff_factor: float
+    backoff_max_seconds: float
+    backoff_jitter_seconds: float
+
+    def create(self) -> Retry:
+        """Create independent retry state for one HTTP request."""
         retries = self.max_attempts - 1
         return Retry(
             total=retries,
@@ -126,17 +136,19 @@ class HttpClient:
 
     def __init__(
         self,
-        policy: HttpRequestConfig,
+        retry_policy_factory: RetryPolicyFactory,
+        response_text_encoding: str,
         transport: HttpTransport,
         scheduler: RequestStartScheduler,
     ) -> None:
-        self._policy = policy
+        self._retry_policy_factory = retry_policy_factory
+        self._response_text_encoding = response_text_encoding
         self._transport = transport
         self._scheduler = scheduler
 
     def fetch_bytes(self, url: str) -> bytes:
         encoded_url = _encode_url(url)
-        retry = self._policy.to_retry_policy()
+        retry = self._retry_policy_factory.create()
         while True:
             try:
                 response = self._request_once(encoded_url)
@@ -157,7 +169,7 @@ class HttpClient:
 
     def fetch_text(self, url: str) -> str:
         data = self.fetch_bytes(url)
-        return data.decode(self._policy.response_text_encoding, errors="replace")
+        return data.decode(self._response_text_encoding, errors="replace")
 
     def close(self) -> None:
         self._transport.clear()
@@ -179,7 +191,13 @@ class HttpClientFactory:
                 raise RuntimeError("HttpClientFactory is already closed")
             if self._client is None:
                 self._client = HttpClient(
-                    self._policy,
+                    retry_policy_factory=RetryPolicyFactory(
+                        max_attempts=self._policy.max_attempts,
+                        backoff_factor=self._policy.backoff_factor,
+                        backoff_max_seconds=self._policy.backoff_max_seconds,
+                        backoff_jitter_seconds=self._policy.backoff_jitter_seconds,
+                    ),
+                    response_text_encoding=self._policy.response_text_encoding,
                     transport=_create_transport(self._policy.max_concurrent_requests),
                     scheduler=ThreadSafeRequestStartScheduler(
                         self._policy.min_interval_seconds
