@@ -1,7 +1,6 @@
 import unittest
 
-from vie_doc_pipeline.common.config import HttpRequestConfig
-from vie_doc_pipeline.common.http import RequestGate, _retry_policy
+from vie_doc_pipeline.http import HttpRequestConfig, RequestGate
 
 
 class RequestGateTest(unittest.TestCase):
@@ -21,7 +20,7 @@ class RequestGateTest(unittest.TestCase):
         self.assertEqual(sleeps, [1.0, 1.0])
 
     def test_retry_policy_uses_the_configured_attempt_budget(self) -> None:
-        policy = _retry_policy(HttpRequestConfig(max_attempts=4, backoff_factor=0.5))
+        policy = HttpRequestConfig(max_attempts=4, backoff_factor=0.5)
 
-        self.assertEqual(policy.total, 3)
-        self.assertEqual(policy.backoff_factor, 0.5)
+        self.assertEqual(policy.to_retry_policy().total, 3)
+        self.assertEqual(policy.to_retry_policy().backoff_factor, 0.5)

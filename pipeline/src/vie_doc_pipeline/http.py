@@ -2,20 +2,47 @@
 
 from __future__ import annotations
 
-import re
 import threading
 import time
 import urllib.parse
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
 
 import urllib3
 from urllib3.exceptions import HTTPError, MaxRetryError
 from urllib3.util import Retry, Timeout
 
-from vie_doc_pipeline.common.config import HttpRequestConfig
-
-_CHARSET_RE = re.compile(r"charset=([^; ]+)", re.IGNORECASE)
 _RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+
+
+@dataclass(frozen=True)
+class HttpRequestConfig:
+    """Concurrency, pacing, and retry policy for HTTP requests."""
+
+    max_concurrent_requests: int = 4
+    min_interval_seconds: float = 0.0
+    max_attempts: int = 5
+    backoff_factor: float = 1.0
+    backoff_max_seconds: float = 30.0
+    backoff_jitter_seconds: float = 0.5
+
+    def to_retry_policy(self) -> Retry:
+        """Create fresh urllib3 retry state for one request."""
+        retries = self.max_attempts - 1
+        return Retry(
+            total=retries,
+            connect=retries,
+            read=retries,
+            status=retries,
+            other=0,
+            allowed_methods=frozenset({"GET"}),
+            status_forcelist=_RETRY_STATUSES,
+            backoff_factor=self.backoff_factor,
+            backoff_max=self.backoff_max_seconds,
+            backoff_jitter=self.backoff_jitter_seconds,
+            respect_retry_after_header=True,
+            raise_on_status=False,
+        )
 
 
 class HttpStatusError(RuntimeError):
@@ -77,15 +104,17 @@ class HttpClient:
 
     def fetch_bytes(self, url: str) -> bytes:
         encoded_url = _encode_url(url)
-        retry = _retry_policy(self.policy)
+        retry = self.policy.to_retry_policy()
         while True:
             try:
                 response = self._request_once(encoded_url)
             except HTTPError as error:
-                retry = self._retry_after_error(retry, encoded_url, error)
+                retry = _retry_after_error(retry, encoded_url, error)
                 continue
-            if retry.is_retry("GET", response.status, "retry-after" in response.headers):
-                retry = self._retry_after_response(retry, encoded_url, response)
+            if retry.is_retry(
+                "GET", response.status, "retry-after" in response.headers
+            ):
+                retry = _retry_after_response(retry, encoded_url, response)
                 continue
             return _response_data(url, response)
 
@@ -93,23 +122,6 @@ class HttpClient:
         """Make one rate-gated GET attempt; retry policy remains explicit above."""
         self.gate.wait_for_turn()
         return self.pool.request("GET", url, retries=False, preload_content=True)
-
-    def _retry_after_error(self, retry: Retry, url: str, error: HTTPError) -> Retry:
-        """Advance retry state and pause after a transport failure."""
-        next_retry = self._next_retry(retry, url, error=error)
-        next_retry.sleep()
-        return next_retry
-
-    def _retry_after_response(
-        self, retry: Retry, url: str, response: urllib3.BaseHTTPResponse
-    ) -> Retry:
-        """Advance retry state, release the response, and honour its retry delay."""
-        try:
-            next_retry = self._next_retry(retry, url, response=response)
-        finally:
-            response.release_conn()
-        next_retry.sleep(response)
-        return next_retry
 
     def fetch_text(self, url: str) -> str:
         data = self.fetch_bytes(url)
@@ -119,19 +131,6 @@ class HttpClient:
 
     def close(self) -> None:
         self.pool.clear()
-
-    @staticmethod
-    def _next_retry(
-        retry: Retry,
-        url: str,
-        *,
-        response: urllib3.BaseHTTPResponse | None = None,
-        error: Exception | None = None,
-    ) -> Retry:
-        try:
-            return retry.increment(method="GET", url=url, response=response, error=error)
-        except MaxRetryError as exhausted:
-            raise TransientHttpError(url, len(retry.history) + 1, exhausted.reason) from exhausted
 
 
 class HttpClientFactory:
@@ -166,23 +165,36 @@ class HttpClientFactory:
         self.close()
 
 
-def _retry_policy(policy: HttpRequestConfig) -> Retry:
-    """Build the immutable urllib3 retry policy used for every request."""
-    retries = policy.max_attempts - 1
-    return Retry(
-        total=retries,
-        connect=retries,
-        read=retries,
-        status=retries,
-        other=0,
-        allowed_methods=frozenset({"GET"}),
-        status_forcelist=_RETRY_STATUSES,
-        backoff_factor=policy.backoff_factor,
-        backoff_max=policy.backoff_max_seconds,
-        backoff_jitter=policy.backoff_jitter_seconds,
-        respect_retry_after_header=True,
-        raise_on_status=False,
-    )
+def _retry_after_error(retry: Retry, url: str, error: HTTPError) -> Retry:
+    """Advance retry state and pause after a transport failure."""
+    next_retry = _advance_retry(retry, url, error=error)
+    next_retry.sleep()
+    return next_retry
+
+
+def _retry_after_response(
+    retry: Retry, url: str, response: urllib3.BaseHTTPResponse
+) -> Retry:
+    """Advance retry state, release the response, and honour its retry delay."""
+    try:
+        next_retry = _advance_retry(retry, url, response=response)
+    finally:
+        response.release_conn()
+    next_retry.sleep(response)
+    return next_retry
+
+
+def _advance_retry(
+    retry: Retry,
+    url: str,
+    *,
+    response: urllib3.BaseHTTPResponse | None = None,
+    error: Exception | None = None,
+) -> Retry:
+    try:
+        return retry.increment(method="GET", url=url, response=response, error=error)
+    except MaxRetryError as exhausted:
+        raise TransientHttpError(url, len(retry.history) + 1, exhausted.reason) from exhausted
 
 
 def _response_data(url: str, response: urllib3.BaseHTTPResponse) -> bytes:

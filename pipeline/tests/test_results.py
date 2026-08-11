@@ -5,7 +5,7 @@ import typer
 from vie_doc_pipeline.cli import _normalization_selection
 from vie_doc_pipeline.common.assets import PdfAsset
 from vie_doc_pipeline.ledger.events import failed, source_fetched
-from vie_doc_pipeline.common.http import HttpStatusError, TransientHttpError
+from vie_doc_pipeline.http import HttpStatusError, TransientHttpError
 from vie_doc_pipeline.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _classify_failure, _summarize_fetches
 from vie_doc_pipeline.images.normalize import _summarize_normalization
 from vie_doc_pipeline.images.normalize import AllNormalizationCandidates, ImageNormalizationCandidates, NormalizationSummary, SourceNormalizationCandidates

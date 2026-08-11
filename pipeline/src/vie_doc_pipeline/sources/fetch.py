@@ -14,7 +14,7 @@ from google.api_core import exceptions as google_exceptions
 
 from vie_doc_pipeline.ledger.events import EventRecord, failed, source_fetched
 from vie_doc_pipeline.state import PipelineState
-from vie_doc_pipeline.common.http import (
+from vie_doc_pipeline.http import (
     HttpClient,
     HttpClientFactory,
     HttpStatusError,

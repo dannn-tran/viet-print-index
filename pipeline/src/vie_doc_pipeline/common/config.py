@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal, TypeAlias
 
 from vie_doc_pipeline.images.pdf import ExplodeParams
+from vie_doc_pipeline.http import HttpRequestConfig
 
 
 @dataclass(frozen=True)
@@ -77,18 +78,6 @@ class LocalPdfSource:
 SourceConfig: TypeAlias = (
     VeridianSource | WebPagePdfSource | UrlSequencePdfSource | UrlListPdfSource | LocalPdfSource
 )
-
-
-@dataclass(frozen=True)
-class HttpRequestConfig:
-    """Concurrency, pacing, and retry policy for HTTP requests."""
-
-    max_concurrent_requests: int = 4
-    min_interval_seconds: float = 0.0
-    max_attempts: int = 5
-    backoff_factor: float = 1.0
-    backoff_max_seconds: float = 30.0
-    backoff_jitter_seconds: float = 0.5
 
 
 @dataclass(frozen=True)

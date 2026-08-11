@@ -8,13 +8,12 @@ from vie_doc_pipeline.common.config import (
     OcrConfig,
     PipelineConfig,
     PublicationConfig,
-    HttpRequestConfig,
     UrlSequencePdfSource,
     VeridianSource,
 )
 from vie_doc_pipeline.images.pdf import ExplodeParams
+from vie_doc_pipeline.http import HttpClientFactory, HttpRequestConfig, _encode_url
 from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
-from vie_doc_pipeline.common.http import HttpClientFactory, _encode_url
 
 
 class SourceAdapterTest(unittest.TestCase):
@@ -22,7 +21,7 @@ class SourceAdapterTest(unittest.TestCase):
         http = _FakeHttpClient()
         policy = HttpRequestConfig()
 
-        with patch("vie_doc_pipeline.common.http.HttpClient", return_value=http) as open_http:
+        with patch("vie_doc_pipeline.http.HttpClient", return_value=http) as open_http:
             with HttpClientFactory(policy) as http_client_factory:
                 self.assertIs(http_client_factory.get_client(), http_client_factory.get_client())
 
@@ -89,7 +88,7 @@ class SourceAdapterTest(unittest.TestCase):
         )
         http = _FakeHttpClient()
 
-        with patch("vie_doc_pipeline.common.http.HttpClient", return_value=http) as open_http:
+        with patch("vie_doc_pipeline.http.HttpClient", return_value=http) as open_http:
             with HttpClientFactory(config.http_requests) as http_client_factory:
                 source_item_provider = SourceItemProviderFactory(
                     config.source, http_client_factory

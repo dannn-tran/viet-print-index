@@ -15,7 +15,7 @@ from vie_doc_pipeline.images.calibration import run_image_calibration
 from vie_doc_pipeline.sources.discover import SourceAssetDiscoveryService
 from vie_doc_pipeline.sources.fetch import SourceAssetFetchService
 from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
-from vie_doc_pipeline.common.http import HttpClientFactory
+from vie_doc_pipeline.http import HttpClientFactory
 from vie_doc_pipeline.images.normalize import (
     AllNormalizationCandidates,
     ImageNormalizationService,

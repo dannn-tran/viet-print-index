@@ -28,7 +28,8 @@ Two toolchains, one contract. The configured target is the durable store and the
 handoff point between them; production runs normally use GCS.
 
 The Python package keeps the domain boundaries visible: `common/` owns
-cross-domain configuration, asset, storage, logging, and HTTP capabilities;
+cross-domain configuration, asset, storage, and logging capabilities; `http.py`
+owns generic HTTP transport, pacing, retry, and client lifetime;
 `sources/` owns source discovery, source fetching, provider contracts, and
 HTTP/catalogue adapters; `images/` owns image normalization, PDF/image
 transformations, and calibration; `ocr/` owns OCR submission and status checks;

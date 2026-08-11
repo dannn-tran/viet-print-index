@@ -2,7 +2,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from vie_doc_pipeline.common.config import LocalTarget, HttpRequestConfig, UrlSequencePdfSource, _parse_explode, _parse_http_requests, _parse_ocr, _parse_source, _parse_target, load_config
+from vie_doc_pipeline.common.config import LocalTarget, UrlSequencePdfSource, _parse_explode, _parse_http_requests, _parse_ocr, _parse_source, _parse_target, load_config
+from vie_doc_pipeline.http import HttpRequestConfig
 
 
 class PipelineConfigTest(unittest.TestCase):

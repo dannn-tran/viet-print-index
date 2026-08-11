@@ -14,7 +14,7 @@ from vie_doc_pipeline.common.config import (
     VeridianSource,
     WebPagePdfSource,
 )
-from vie_doc_pipeline.common.http import HttpClient, HttpClientFactory
+from vie_doc_pipeline.http import HttpClient, HttpClientFactory
 from vie_doc_pipeline.sources.pdf import (
     iter_source_items_from_local_directory,
     iter_source_items_from_url_list,
