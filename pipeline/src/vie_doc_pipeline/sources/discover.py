@@ -3,7 +3,7 @@
 from itertools import islice
 from pathlib import PurePosixPath
 import urllib.parse
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from vie_doc_pipeline.common.assets import PdfAsset, SourceAsset, ImageAsset
 from vie_doc_pipeline.common.config import PipelineConfig
@@ -44,15 +44,17 @@ class SourceItemAssetMapper:
         )
 
 
-@dataclass(frozen=True)
 class SourceAssetDiscoveryService:
-    """Discover source records and persist new source assets."""
+    """Discover source records and persist new source assets.
 
-    state: PipelineState
-    _mapper: SourceItemAssetMapper = field(init=False, repr=False, compare=False)
+    The constructor binds the mapper to the same configuration owned by the
+    pipeline state.  This keeps configuration-dependent asset mapping fixed
+    for the lifetime of one service instance.
+    """
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "_mapper", SourceItemAssetMapper(self.state.configuration))
+    def __init__(self, state: PipelineState) -> None:
+        self.state = state
+        self._mapper = SourceItemAssetMapper(state.configuration)
 
     def execute(self, max_items: int | None = None) -> list[SourceAsset]:
         """Discover external source records that are not already recorded."""
