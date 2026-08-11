@@ -50,18 +50,16 @@ class ConfigurationMismatchError(ValueError):
     """Raised when an event store belongs to another configuration."""
 
 
-@dataclass
 class PipelineState:
     """Event-backed pipeline state and its private asset projection."""
 
-    _event_store: EventStore
-    _assets: dict[str, AssetState]
-    _config: PipelineConfig
-    _source_inversion_overrides: frozenset[str] = frozenset()
-
-    def __post_init__(self) -> None:
-        if self._config.config_toml is None:
+    def __init__(self, event_store: EventStore, config: PipelineConfig) -> None:
+        if config.config_toml is None:
             raise ValueError("PipelineState requires a configuration loaded from TOML")
+        self._event_store = event_store
+        self._assets: dict[str, AssetState] = {}
+        self._config = config
+        self._source_inversion_overrides = frozenset()
 
     @property
     def inversion_overrides(self) -> InversionOverrides:
@@ -127,7 +125,7 @@ class PipelineState:
         if config.config_toml is None:
             raise ValueError("PipelineState requires a configuration loaded from TOML")
         event_store = EventStore.open(state_path)
-        state = cls(event_store, {}, config)
+        state = cls(event_store, config)
         state._register_configuration()
         for event in event_store.iter_events():
             state._apply(event)

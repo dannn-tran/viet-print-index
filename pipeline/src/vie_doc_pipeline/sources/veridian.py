@@ -17,7 +17,7 @@ from datetime import date
 
 from vie_doc_pipeline.sources.models import DiscoveredSourceItem
 from vie_doc_pipeline.common.config import VeridianSource
-from vie_doc_pipeline.sources.http import HttpClient
+from vie_doc_pipeline.common.http import HttpClient
 
 logger = logging.getLogger(__name__)
 

@@ -5,8 +5,8 @@ import typer
 from vie_doc_pipeline.cli import _normalization_selection
 from vie_doc_pipeline.common.assets import PdfAsset
 from vie_doc_pipeline.ledger.events import failed, source_fetched
-from vie_doc_pipeline.sources.http import SourceHttpError, TransientSourceError
-from vie_doc_pipeline.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _failure_details, _summarize_fetches
+from vie_doc_pipeline.common.http import HttpStatusError, TransientHttpError
+from vie_doc_pipeline.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _classify_failure, _summarize_fetches
 from vie_doc_pipeline.images.normalize import _summarize_normalization
 from vie_doc_pipeline.images.normalize import AllNormalizationCandidates, ImageNormalizationCandidates, NormalizationSummary, SourceNormalizationCandidates
 
@@ -29,10 +29,10 @@ class WorkflowResultTest(unittest.TestCase):
         self.assertEqual(_summarize_normalization(results), NormalizationSummary(created=1, native_registered=2, failed=1))
 
     def test_retry_classification_only_retries_known_transient_errors(self) -> None:
-        self.assertEqual(_failure_details(TransientSourceError("url", 3, OSError())), (True, 3))
-        self.assertEqual(_failure_details(google_exceptions.ServiceUnavailable("temporary")), (True, 1))
-        self.assertEqual(_failure_details(SourceHttpError("url", 404)), (False, 1))
-        self.assertEqual(_failure_details(ValueError("bug")), (False, 1))
+        self.assertEqual(_classify_failure(TransientHttpError("url", 3, OSError())), (True, 3))
+        self.assertEqual(_classify_failure(google_exceptions.ServiceUnavailable("temporary")), (True, 1))
+        self.assertEqual(_classify_failure(HttpStatusError("url", 404)), (False, 1))
+        self.assertEqual(_classify_failure(ValueError("bug")), (False, 1))
 
     def test_normalization_selection_has_one_explicit_mode(self) -> None:
         self.assertEqual(_normalization_selection(None, None), AllNormalizationCandidates())

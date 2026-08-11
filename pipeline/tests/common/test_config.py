@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from vie_doc_pipeline.common.config import LocalTarget, SourceRequestsConfig, UrlSequencePdfSource, _parse_explode, _parse_ocr, _parse_source, _parse_source_requests, _parse_target, load_config
+from vie_doc_pipeline.common.config import LocalTarget, HttpRequestConfig, UrlSequencePdfSource, _parse_explode, _parse_http_requests, _parse_ocr, _parse_source, _parse_target, load_config
 
 
 class PipelineConfigTest(unittest.TestCase):
@@ -30,10 +30,10 @@ class PipelineConfigTest(unittest.TestCase):
             LocalTarget(root="out/preview", images_prefix="pages"),
         )
 
-    def test_parse_source_requests_uses_explicit_request_names(self) -> None:
+    def test_parse_http_requests_uses_explicit_request_names(self) -> None:
         self.assertEqual(
-            _parse_source_requests({"max_concurrent_requests": 2, "min_interval_seconds": 1.0}),
-            SourceRequestsConfig(max_concurrent_requests=2, min_interval_seconds=1.0),
+            _parse_http_requests({"max_concurrent_requests": 2, "min_interval_seconds": 1.0}),
+            HttpRequestConfig(max_concurrent_requests=2, min_interval_seconds=1.0),
         )
 
     def test_loaded_config_carries_exact_toml(self) -> None:

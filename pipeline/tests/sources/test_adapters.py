@@ -3,13 +3,34 @@ from itertools import islice
 import unittest
 from unittest.mock import patch
 
-from vie_doc_pipeline.common.config import GcsTarget, OcrConfig, PipelineConfig, PublicationConfig, UrlSequencePdfSource, VeridianSource
+from vie_doc_pipeline.common.config import (
+    GcsTarget,
+    OcrConfig,
+    PipelineConfig,
+    PublicationConfig,
+    HttpRequestConfig,
+    UrlSequencePdfSource,
+    VeridianSource,
+)
 from vie_doc_pipeline.images.pdf import ExplodeParams
-from vie_doc_pipeline.sources.http import _encode_url
-from vie_doc_pipeline.sources.factory import open_source_item_provider
+from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
+from vie_doc_pipeline.common.http import HttpClientFactory, _encode_url
 
 
 class SourceAdapterTest(unittest.TestCase):
+    def test_http_factory_reuses_one_client_and_closes_it_at_run_end(self) -> None:
+        http = _FakeHttpClient()
+        policy = HttpRequestConfig()
+
+        with patch("vie_doc_pipeline.common.http.HttpClient", return_value=http) as open_http:
+            with HttpClientFactory(policy) as http_client_factory:
+                self.assertIs(http_client_factory.get_client(), http_client_factory.get_client())
+
+        open_http.assert_called_once_with(policy)
+        self.assertTrue(http.closed)
+        with self.assertRaises(RuntimeError):
+            http_client_factory.get_client()
+
     def test_percent_encodes_unicode_path_and_query(self) -> None:
         url = "https://example.test/tư-liệu/Đời mới.pdf?q=văn nghệ&n=1"
 
@@ -40,11 +61,11 @@ class SourceAdapterTest(unittest.TestCase):
             ocr=OcrConfig(),
         )
 
-        with patch("vie_doc_pipeline.sources.factory.http_client") as open_http:
-            with open_source_item_provider(pipeline_config) as source_item_provider:
-                urls = [item.source_url for item in source_item_provider.iter_source_items()]
-
-        open_http.assert_not_called()
+        with HttpClientFactory(pipeline_config.http_requests) as http_client_factory:
+            source_item_provider = SourceItemProviderFactory(
+                pipeline_config.source, http_client_factory
+            ).create()
+            urls = [item.source_url for item in source_item_provider.iter_source_items()]
 
         self.assertEqual(urls, [
             "https://example.test/issues/001.pdf",
@@ -68,11 +89,14 @@ class SourceAdapterTest(unittest.TestCase):
         )
         http = _FakeHttpClient()
 
-        with patch("vie_doc_pipeline.sources.factory.http_client", return_value=http) as open_http:
-            with open_source_item_provider(config) as source_item_provider:
+        with patch("vie_doc_pipeline.common.http.HttpClient", return_value=http) as open_http:
+            with HttpClientFactory(config.http_requests) as http_client_factory:
+                source_item_provider = SourceItemProviderFactory(
+                    config.source, http_client_factory
+                ).create()
                 self.assertEqual(len(list(islice(source_item_provider.iter_source_items(), 1))), 1)
 
-        open_http.assert_called_once_with(config.source_requests)
+        open_http.assert_called_once_with(config.http_requests)
         self.assertTrue(http.closed)
 
 

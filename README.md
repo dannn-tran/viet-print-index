@@ -28,14 +28,15 @@ Two toolchains, one contract. The configured target is the durable store and the
 handoff point between them; production runs normally use GCS.
 
 The Python package keeps the domain boundaries visible: `common/` owns
-cross-domain configuration, asset, storage, and logging capabilities;
+cross-domain configuration, asset, storage, logging, and HTTP capabilities;
 `sources/` owns source discovery, source fetching, provider contracts, and
 HTTP/catalogue adapters; `images/` owns image normalization, PDF/image
 transformations, and calibration; `ocr/` owns OCR submission and status checks;
 `ledger/` contains the append-only event-store implementation and event
 contracts; and `state.py` owns the application state that replays those events
-into workflow decisions. External clients are created and closed by the stage
-or provider that owns their lifetime.
+into workflow decisions. Each source command owns one lazy HTTP-client
+factory for its run; providers and services receive the shared client
+capability without managing its lifetime.
 
 | Toolchain | Responsibilities |
 |-----------|-----------------|
@@ -135,13 +136,13 @@ vie-pipeline ocr check-status <config-path> # report completed/pending OCR outpu
 - Pass `--state-path` when a run should use a state file outside the default
   `.pipeline-state/v2/<config-name>.jsonl` location.
 
-### Source request policy
+### HTTP request policy
 
-HTTP requests are generic across source adapters. Configure bounded
-concurrency, source-wide pacing, and bounded retries per configuration:
+Configure bounded concurrency, pacing, and retries for external HTTP work per
+configuration:
 
 ```toml
-[source_requests]
+[http_requests]
 max_concurrent_requests = 2
 min_interval_seconds = 1.0
 max_attempts = 5
@@ -381,7 +382,7 @@ dpi                  = 300
 [ocr]
 language_hints = ["vi"]
 
-[source_requests]
+[http_requests]
 max_concurrent_requests = 2
 min_interval_seconds = 1.0
 max_attempts = 5

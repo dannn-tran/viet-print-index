@@ -23,12 +23,8 @@ class DiscoveredSourceItem:
 
 
 class SourceItemProvider(ABC):
-    """One source-specific enumeration session."""
+    """One source-specific source-item enumerator."""
 
     @abstractmethod
     def iter_source_items(self) -> Iterator[DiscoveredSourceItem]:
         """Yield this session's source items."""
-
-    @abstractmethod
-    def close(self) -> None:
-        """Release resources owned by this session."""

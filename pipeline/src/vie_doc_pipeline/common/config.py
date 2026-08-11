@@ -80,8 +80,8 @@ SourceConfig: TypeAlias = (
 
 
 @dataclass(frozen=True)
-class SourceRequestsConfig:
-    """Concurrency, pacing, and retry policy for requests to source servers."""
+class HttpRequestConfig:
+    """Concurrency, pacing, and retry policy for HTTP requests."""
 
     max_concurrent_requests: int = 4
     min_interval_seconds: float = 0.0
@@ -103,7 +103,7 @@ class PipelineConfig:
     source: SourceConfig
     explode: ExplodeParams
     ocr: OcrConfig
-    source_requests: SourceRequestsConfig = SourceRequestsConfig()
+    http_requests: HttpRequestConfig = HttpRequestConfig()
     config_toml: str | None = None
 
 
@@ -120,7 +120,7 @@ def load_config(config_path: str | Path) -> PipelineConfig:
         source=_parse_source(_optional_table(raw, "source")),
         explode=_parse_explode(_optional_table(raw, "explode")),
         ocr=_parse_ocr(_optional_table(raw, "ocr")),
-        source_requests=_parse_source_requests(_optional_table(raw, "source_requests")),
+        http_requests=_parse_http_requests(_optional_table(raw, "http_requests")),
         config_toml=raw_toml,
     )
     _validate_config(config)
@@ -203,21 +203,21 @@ def _parse_ocr(raw: Mapping[str, object]) -> OcrConfig:
     return OcrConfig(language_hints=_parse_strings(raw.get("language_hints", ()), "ocr.language_hints"))
 
 
-def _parse_source_requests(raw: Mapping[str, object]) -> SourceRequestsConfig:
-    return SourceRequestsConfig(
+def _parse_http_requests(raw: Mapping[str, object]) -> HttpRequestConfig:
+    return HttpRequestConfig(
         max_concurrent_requests=_parse_int(
-            raw.get("max_concurrent_requests", 4), "source_requests.max_concurrent_requests"
+            raw.get("max_concurrent_requests", 4), "http_requests.max_concurrent_requests"
         ),
         min_interval_seconds=_parse_float(
-            raw.get("min_interval_seconds", 0.0), "source_requests.min_interval_seconds"
+            raw.get("min_interval_seconds", 0.0), "http_requests.min_interval_seconds"
         ),
-        max_attempts=_parse_int(raw.get("max_attempts", 5), "source_requests.max_attempts"),
-        backoff_factor=_parse_float(raw.get("backoff_factor", 1.0), "source_requests.backoff_factor"),
+        max_attempts=_parse_int(raw.get("max_attempts", 5), "http_requests.max_attempts"),
+        backoff_factor=_parse_float(raw.get("backoff_factor", 1.0), "http_requests.backoff_factor"),
         backoff_max_seconds=_parse_float(
-            raw.get("backoff_max_seconds", 30.0), "source_requests.backoff_max_seconds"
+            raw.get("backoff_max_seconds", 30.0), "http_requests.backoff_max_seconds"
         ),
         backoff_jitter_seconds=_parse_float(
-            raw.get("backoff_jitter_seconds", 0.5), "source_requests.backoff_jitter_seconds"
+            raw.get("backoff_jitter_seconds", 0.5), "http_requests.backoff_jitter_seconds"
         ),
     )
 
@@ -306,15 +306,15 @@ def _parse_required_date(raw: Mapping[str, object], field: str) -> date:
 
 
 def _validate_config(config: PipelineConfig) -> None:
-    if config.source_requests.max_concurrent_requests < 1:
-        raise ValueError("source_requests.max_concurrent_requests must be at least one")
-    if config.source_requests.min_interval_seconds < 0:
-        raise ValueError("source_requests.min_interval_seconds must be non-negative")
-    if config.source_requests.max_attempts < 1:
-        raise ValueError("source_requests.max_attempts must be at least one")
-    if config.source_requests.backoff_factor < 0:
-        raise ValueError("source_requests.backoff_factor must be non-negative")
-    if config.source_requests.backoff_max_seconds < 0:
-        raise ValueError("source_requests.backoff_max_seconds must be non-negative")
-    if config.source_requests.backoff_jitter_seconds < 0:
-        raise ValueError("source_requests.backoff_jitter_seconds must be non-negative")
+    if config.http_requests.max_concurrent_requests < 1:
+        raise ValueError("http_requests.max_concurrent_requests must be at least one")
+    if config.http_requests.min_interval_seconds < 0:
+        raise ValueError("http_requests.min_interval_seconds must be non-negative")
+    if config.http_requests.max_attempts < 1:
+        raise ValueError("http_requests.max_attempts must be at least one")
+    if config.http_requests.backoff_factor < 0:
+        raise ValueError("http_requests.backoff_factor must be non-negative")
+    if config.http_requests.backoff_max_seconds < 0:
+        raise ValueError("http_requests.backoff_max_seconds must be non-negative")
+    if config.http_requests.backoff_jitter_seconds < 0:
+        raise ValueError("http_requests.backoff_jitter_seconds must be non-negative")

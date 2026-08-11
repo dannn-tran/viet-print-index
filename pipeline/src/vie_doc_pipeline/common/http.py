@@ -1,4 +1,4 @@
-"""Thread-safe source HTTP requests backed by urllib3 resilience primitives."""
+"""Thread-safe HTTP requests with pacing and bounded retry semantics."""
 
 from __future__ import annotations
 
@@ -6,42 +6,48 @@ import re
 import threading
 import time
 import urllib.parse
-from dataclasses import dataclass
 from typing import Callable
 
 import urllib3
 from urllib3.exceptions import HTTPError, MaxRetryError
 from urllib3.util import Retry, Timeout
 
-from vie_doc_pipeline.common.config import SourceRequestsConfig
+from vie_doc_pipeline.common.config import HttpRequestConfig
 
 _CHARSET_RE = re.compile(r"charset=([^; ]+)", re.IGNORECASE)
 _RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 
-class SourceHttpError(RuntimeError):
+class HttpStatusError(RuntimeError):
+    """Raised when an HTTP request returns a non-success status."""
+
     def __init__(self, url: str, status: int) -> None:
         super().__init__(f"GET {url} returned HTTP {status}")
         self.url = url
         self.status = status
 
 
-class TransientSourceError(RuntimeError):
+class TransientHttpError(RuntimeError):
+    """Raised when a request exhausts its configured retry budget."""
+
     def __init__(self, url: str, attempts: int, cause: Exception) -> None:
         super().__init__(f"GET {url} failed after {attempts} attempts: {cause}")
         self.url = url
         self.attempts = attempts
 
 
-@dataclass
 class RequestGate:
-    """Reserve evenly-spaced request starts across a worker pool."""
+    """Reserve evenly spaced request starts across a worker pool."""
 
-    min_interval_seconds: float
-    clock: Callable[[], float] = time.monotonic
-    sleep: Callable[[float], None] = time.sleep
-
-    def __post_init__(self) -> None:
+    def __init__(
+        self,
+        min_interval_seconds: float,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.min_interval_seconds = min_interval_seconds
+        self.clock = clock
+        self.sleep = sleep
         self._lock = threading.Lock()
         self._next_start = 0.0
 
@@ -59,7 +65,7 @@ class RequestGate:
 class HttpClient:
     """Shared GET client: rate-gated attempts plus urllib3 retry semantics."""
 
-    def __init__(self, policy: SourceRequestsConfig) -> None:
+    def __init__(self, policy: HttpRequestConfig) -> None:
         self.policy = policy
         self.gate = RequestGate(policy.min_interval_seconds)
         self.pool = urllib3.PoolManager(
@@ -115,18 +121,52 @@ class HttpClient:
         self.pool.clear()
 
     @staticmethod
-    def _next_retry(retry: Retry, url: str, *, response: urllib3.BaseHTTPResponse | None = None, error: Exception | None = None) -> Retry:
+    def _next_retry(
+        retry: Retry,
+        url: str,
+        *,
+        response: urllib3.BaseHTTPResponse | None = None,
+        error: Exception | None = None,
+    ) -> Retry:
         try:
             return retry.increment(method="GET", url=url, response=response, error=error)
         except MaxRetryError as exhausted:
-            raise TransientSourceError(url, len(retry.history) + 1, exhausted.reason) from exhausted
+            raise TransientHttpError(url, len(retry.history) + 1, exhausted.reason) from exhausted
 
 
-def http_client(policy: SourceRequestsConfig) -> HttpClient:
-    return HttpClient(policy)
+class HttpClientFactory:
+    """Lazily create and own one HTTP client for a command run."""
+
+    def __init__(self, policy: HttpRequestConfig) -> None:
+        self._policy = policy
+        self._client: HttpClient | None = None
+        self._closed = False
+        self._lock = threading.Lock()
+
+    def get_client(self) -> HttpClient:
+        """Return the run's shared client, creating it on first use."""
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("HttpClientFactory is already closed")
+            if self._client is None:
+                self._client = HttpClient(self._policy)
+            return self._client
+
+    def close(self) -> None:
+        """Close the client created by this factory, if any."""
+        with self._lock:
+            if self._client is not None:
+                self._client.close()
+            self._closed = True
+
+    def __enter__(self) -> "HttpClientFactory":
+        return self
+
+    def __exit__(self, exc_type: object, exc_value: object, traceback: object) -> None:
+        self.close()
 
 
-def _retry_policy(policy: SourceRequestsConfig) -> Retry:
+def _retry_policy(policy: HttpRequestConfig) -> Retry:
     """Build the immutable urllib3 retry policy used for every request."""
     retries = policy.max_attempts - 1
     return Retry(
@@ -149,7 +189,7 @@ def _response_data(url: str, response: urllib3.BaseHTTPResponse) -> bytes:
     """Return a successful response body while always releasing its connection."""
     try:
         if response.status >= 400:
-            raise SourceHttpError(url, response.status)
+            raise HttpStatusError(url, response.status)
         return response.data
     finally:
         response.release_conn()

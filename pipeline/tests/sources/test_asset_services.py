@@ -18,6 +18,7 @@ from vie_doc_pipeline.common.config import (
     WebPagePdfSource,
 )
 from vie_doc_pipeline.images.pdf import ExplodeParams
+from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
 from vie_doc_pipeline.sources.discover import SourceAssetDiscoveryService, SourceItemAssetMapper
 from vie_doc_pipeline.images.normalize import ImageNormalizationService
 
@@ -97,12 +98,11 @@ class AssetDiscoveryTest(unittest.TestCase):
             state_path = Path(directory) / "state.jsonl"
             state = PipelineState.open(state_path, config)
             source_item = Mock(kind="pdf", source_url="https://example.test/001.pdf")
-            with patch(
-                "vie_doc_pipeline.sources.discover.open_source_item_provider",
-                return_value=nullcontext(_FakeSourceItemProvider([source_item])),
-            ):
-                self.assertEqual(len(SourceAssetDiscoveryService(state).execute()), 1)
-                self.assertEqual(SourceAssetDiscoveryService(state).execute(), [])
+            provider_factory = Mock(spec=SourceItemProviderFactory)
+            provider_factory.create.return_value = _FakeSourceItemProvider([source_item])
+            service = SourceAssetDiscoveryService(state, provider_factory)
+            self.assertEqual(len(service.execute()), 1)
+            self.assertEqual(service.execute(), [])
 
     def test_discovery_applies_limit_after_source_dispatch(self) -> None:
         config = PipelineConfig(
@@ -120,11 +120,10 @@ class AssetDiscoveryTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             state_path = Path(directory) / "state.jsonl"
             state = PipelineState.open(state_path, config)
-            with patch(
-                "vie_doc_pipeline.sources.discover.open_source_item_provider",
-                return_value=nullcontext(_FakeSourceItemProvider(source_items)),
-            ):
-                self.assertEqual(len(SourceAssetDiscoveryService(state).execute(max_items=1)), 1)
+            provider_factory = Mock(spec=SourceItemProviderFactory)
+            provider_factory.create.return_value = _FakeSourceItemProvider(source_items)
+            service = SourceAssetDiscoveryService(state, provider_factory)
+            self.assertEqual(len(service.execute(max_items=1)), 1)
 
 
 class _FakeTargetStore:

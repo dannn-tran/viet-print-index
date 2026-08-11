@@ -14,7 +14,12 @@ from google.api_core import exceptions as google_exceptions
 
 from vie_doc_pipeline.ledger.events import EventRecord, failed, source_fetched
 from vie_doc_pipeline.state import PipelineState
-from vie_doc_pipeline.sources.http import HttpClient, SourceHttpError, TransientSourceError, http_client
+from vie_doc_pipeline.common.http import (
+    HttpClient,
+    HttpClientFactory,
+    HttpStatusError,
+    TransientHttpError,
+)
 from vie_doc_pipeline.common.assets import SourceAsset
 from vie_doc_pipeline.common.storage import TargetStore, open_target_store
 
@@ -57,7 +62,7 @@ class _FetchContext:
     http: HttpClient
     retry_delay: float
 
-    def _fetch(self, asset: SourceAsset) -> FetchOutcome:
+    def _fetch_one(self, asset: SourceAsset) -> FetchOutcome:
         """Fetch one asset and return the event that records its outcome."""
         try:
             existing = self.store.inspect(asset.target_path)
@@ -67,17 +72,17 @@ class _FetchContext:
                     source_fetched(asset, checksum=existing.checksum, size_bytes=existing.size_bytes),
                 )
             data = self.http.fetch_bytes(asset.source_url)
-            self.store.write_bytes(asset.target_path, data, content_type=_content_type(asset))
+            self.store.write_bytes(asset.target_path, data, content_type=_content_type_for(asset))
             return Fetched(
                 asset,
                 source_fetched(asset, checksum=hashlib.sha256(data).hexdigest(), size_bytes=len(data)),
             )
-        except (SourceHttpError, TransientSourceError, google_exceptions.GoogleAPIError, OSError) as error:
-            return self._record_failure(asset, error)
+        except (HttpStatusError, TransientHttpError, google_exceptions.GoogleAPIError, OSError) as error:
+            return self._failure_outcome(asset, error)
 
-    def _record_failure(self, asset: SourceAsset, error: Exception) -> FetchFailed:
-        """Build retry metadata for one failed source fetch."""
-        retryable, attempts = _failure_details(error)
+    def _failure_outcome(self, asset: SourceAsset, error: Exception) -> FetchFailed:
+        """Build an event outcome for one failed source fetch."""
+        retryable, attempts = _classify_failure(error)
         result = FetchFailed(
             asset,
             failed(
@@ -93,42 +98,39 @@ class _FetchContext:
         return result
 
 
-@dataclass(frozen=True)
 class SourceAssetFetchService:
     """Fetch discovered source assets and persist the outcomes."""
 
-    state: PipelineState
+    def __init__(self, state: PipelineState, http_client_factory: HttpClientFactory) -> None:
+        self._state = state
+        self._http_client_factory = http_client_factory
 
     def execute(self, max_items: int | None = None) -> FetchSummary:
         """Fetch discovered source assets into the configured target."""
-        config = self.state.configuration
+        config = self._state.configuration
         with open_target_store(config.target) as store:
-            assets = islice(self.state.eligible_source_assets(), max_items)
-            client = http_client(config.source_requests)
-            try:
-                context = _FetchContext(
-                    store=store,
-                    http=client,
-                    retry_delay=config.source_requests.backoff_max_seconds,
-                )
-                outcomes = _run_fetches(context, assets, config.source_requests.max_concurrent_requests)
-                recorded: list[FetchOutcome] = []
-                for outcome in outcomes:
-                    self.state.record(outcome.event)
-                    recorded.append(outcome)
-                return _summarize_fetches(recorded)
-            finally:
-                client.close()
+            assets = islice(self._state.eligible_source_assets(), max_items)
+            context = _FetchContext(
+                store=store,
+                http=self._http_client_factory.get_client(),
+                retry_delay=config.http_requests.backoff_max_seconds,
+            )
+            outcomes = _fetch_concurrently(context, assets, config.http_requests.max_concurrent_requests)
+            recorded: list[FetchOutcome] = []
+            for outcome in outcomes:
+                self._state.record(outcome.event)
+                recorded.append(outcome)
+            return _summarize_fetches(recorded)
 
 
-def _run_fetches(
+def _fetch_concurrently(
     context: _FetchContext,
     assets: Iterable[SourceAsset],
     max_concurrent_requests: int,
 ) -> Iterator[FetchOutcome]:
-    """Apply one fetch function concurrently while retaining input ordering."""
+    """Fetch assets concurrently while retaining input ordering."""
     with ThreadPoolExecutor(max_workers=max_concurrent_requests) as executor:
-        yield from executor.map(context._fetch, assets)
+        yield from executor.map(context._fetch_one, assets)
 
 
 def _summarize_fetches(outcomes: Iterable[FetchOutcome]) -> FetchSummary:
@@ -147,14 +149,14 @@ def _summarize_fetches(outcomes: Iterable[FetchOutcome]) -> FetchSummary:
     return FetchSummary(fetched, already_present, failed)
 
 
-def _content_type(asset: SourceAsset) -> str:
+def _content_type_for(asset: SourceAsset) -> str:
     return "application/pdf" if asset.kind == "pdf" else "image/jpeg"
 
 
-def _failure_details(error: Exception) -> tuple[bool, int]:
-    if isinstance(error, SourceHttpError):
+def _classify_failure(error: Exception) -> tuple[bool, int]:
+    if isinstance(error, HttpStatusError):
         return False, 1
-    if isinstance(error, TransientSourceError):
+    if isinstance(error, TransientHttpError):
         return True, error.attempts
     if isinstance(
         error,

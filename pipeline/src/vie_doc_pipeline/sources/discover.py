@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from vie_doc_pipeline.common.assets import PdfAsset, SourceAsset, ImageAsset
 from vie_doc_pipeline.common.config import PipelineConfig
 from vie_doc_pipeline.sources.models import DiscoveredSourceItem
-from vie_doc_pipeline.sources.factory import open_source_item_provider
+from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
 from vie_doc_pipeline.ledger.events import source_discovered
 from vie_doc_pipeline.state import PipelineState
 
@@ -23,7 +23,9 @@ class SourceItemAssetMapper:
         """Convert one source-provider record into a durable asset identity."""
         if item.kind == "image":
             if not item.issue_id or not item.page_id:
-                raise ValueError(f"Image source item is missing issue/page identity: {item.source_url}")
+                raise ValueError(
+                    f"Image source item is missing issue/page identity: {item.source_url}"
+                )
             return ImageAsset(
                 publication_id=self.config.publication.id,
                 issue_id=item.issue_id,
@@ -34,7 +36,10 @@ class SourceItemAssetMapper:
                 height=item.height,
                 issue_label=item.issue_label,
             )
-        filename = PurePosixPath(urllib.parse.urlsplit(item.source_url).path).name or PurePosixPath(item.source_url).name
+        filename = (
+            PurePosixPath(urllib.parse.urlsplit(item.source_url).path).name
+            or PurePosixPath(item.source_url).name
+        )
         document_id = urllib.parse.unquote(filename).removesuffix(".pdf")
         return PdfAsset(
             publication_id=self.config.publication.id,
@@ -47,25 +52,24 @@ class SourceItemAssetMapper:
 class SourceAssetDiscoveryService:
     """Discover source records and persist new source assets.
 
-    The constructor binds the mapper to the same configuration owned by the
-    pipeline state.  This keeps configuration-dependent asset mapping fixed
-    for the lifetime of one service instance.
+    The mapper and provider factory are bound once for the lifetime of the
+    service. HTTP resources remain owned by the outer command runner.
     """
 
-    def __init__(self, state: PipelineState) -> None:
-        self.state = state
-        self._mapper = SourceItemAssetMapper(state.configuration)
+    def __init__(self, state: PipelineState, provider_factory: SourceItemProviderFactory) -> None:
+        self._state = state
+        self._asset_mapper = SourceItemAssetMapper(state.configuration)
+        self._provider_factory = provider_factory
 
     def execute(self, max_items: int | None = None) -> list[SourceAsset]:
         """Discover external source records that are not already recorded."""
-        config = self.state.configuration
-        with open_source_item_provider(config) as source_item_provider:
-            known_asset_keys = set(self.state.asset_keys())
-            new_assets: list[SourceAsset] = []
-            for item in islice(source_item_provider.iter_source_items(), max_items):
-                asset = self._mapper.to_asset(item)
-                if asset.key not in known_asset_keys:
-                    self.state.record(source_discovered(asset))
-                    known_asset_keys.add(asset.key)
-                    new_assets.append(asset)
-            return new_assets
+        source_item_provider = self._provider_factory.create()
+        known_asset_keys = set(self._state.asset_keys())
+        new_assets: list[SourceAsset] = []
+        for item in islice(source_item_provider.iter_source_items(), max_items):
+            asset = self._asset_mapper.to_asset(item)
+            if asset.key not in known_asset_keys:
+                self._state.record(source_discovered(asset))
+                known_asset_keys.add(asset.key)
+                new_assets.append(asset)
+        return new_assets

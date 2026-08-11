@@ -14,6 +14,8 @@ from vie_doc_pipeline.common.config import load_config
 from vie_doc_pipeline.images.calibration import run_image_calibration
 from vie_doc_pipeline.sources.discover import SourceAssetDiscoveryService
 from vie_doc_pipeline.sources.fetch import SourceAssetFetchService
+from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
+from vie_doc_pipeline.common.http import HttpClientFactory
 from vie_doc_pipeline.images.normalize import (
     AllNormalizationCandidates,
     ImageNormalizationService,
@@ -75,7 +77,10 @@ def source_discover(
 ) -> None:
     """Discover external source records into the event store."""
     state, state_path = _open_run(config_path, state_path)
-    assets = SourceAssetDiscoveryService(state).execute(max_items=max_items)
+    config = state.configuration
+    with HttpClientFactory(config.http_requests) as http_client_factory:
+        provider_factory = SourceItemProviderFactory(config.source, http_client_factory)
+        assets = SourceAssetDiscoveryService(state, provider_factory).execute(max_items=max_items)
     print(f"Discovered  : {len(assets)}")
     print(f"State file  : {state_path}")
 
@@ -88,7 +93,8 @@ def source_fetch(
 ) -> None:
     """Fetch discovered original source assets into target storage."""
     state, state_path = _open_run(config_path, state_path)
-    summary = SourceAssetFetchService(state).execute(max_items=max_items)
+    with HttpClientFactory(state.configuration.http_requests) as http_client_factory:
+        summary = SourceAssetFetchService(state, http_client_factory).execute(max_items=max_items)
     print(f"Fetched     : {summary.fetched}")
     print(f"Already present: {summary.already_present}")
     print(f"Failed      : {summary.failed}")
