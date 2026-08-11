@@ -26,7 +26,7 @@ class HttpRequestConfig:
     backoff_factor: float = 1.0
     backoff_max_seconds: float = 30.0
     backoff_jitter_seconds: float = 0.5
-    text_encoding: str = "utf-8"
+    response_text_encoding: str = "utf-8"
 
     def to_retry_policy(self) -> Retry:
         """Create fresh urllib3 retry state for one request."""
@@ -157,7 +157,7 @@ class HttpClient:
 
     def fetch_text(self, url: str) -> str:
         data = self.fetch_bytes(url)
-        return data.decode(self._policy.text_encoding, errors="replace")
+        return data.decode(self._policy.response_text_encoding, errors="replace")
 
     def close(self) -> None:
         self._transport.clear()
@@ -180,7 +180,7 @@ class HttpClientFactory:
             if self._client is None:
                 self._client = HttpClient(
                     self._policy,
-                    transport=_create_transport(self._policy),
+                    transport=_create_transport(self._policy.max_concurrent_requests),
                     scheduler=ThreadSafeRequestStartScheduler(
                         self._policy.min_interval_seconds
                     ),
@@ -233,10 +233,10 @@ def _advance_retry(
         raise TransientHttpError(url, len(retry.history) + 1, exhausted.reason) from exhausted
 
 
-def _create_transport(policy: HttpRequestConfig) -> HttpTransport:
+def _create_transport(max_concurrent_requests: int) -> HttpTransport:
     return urllib3.PoolManager(
-        maxsize=policy.max_concurrent_requests,
-        num_pools=policy.max_concurrent_requests,
+        maxsize=max_concurrent_requests,
+        num_pools=max_concurrent_requests,
         timeout=Timeout(connect=10, read=60),
         headers={"User-Agent": "vie-pipeline/1.0 (research ingestion)"},
     )

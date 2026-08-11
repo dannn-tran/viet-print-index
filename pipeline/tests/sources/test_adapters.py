@@ -27,7 +27,7 @@ class SourceAdapterTest(unittest.TestCase):
                 self.assertIs(http_client_factory.get_client(), http_client_factory.get_client())
 
         open_http.assert_called_once()
-        open_transport.assert_called_once_with(policy)
+        open_transport.assert_called_once_with(policy.max_concurrent_requests)
         self.assertTrue(http.closed)
         with self.assertRaises(RuntimeError):
             http_client_factory.get_client()
@@ -99,7 +99,7 @@ class SourceAdapterTest(unittest.TestCase):
                 self.assertEqual(len(list(islice(source_item_provider.iter_source_items(), 1))), 1)
 
         open_http.assert_called_once()
-        open_transport.assert_called_once_with(config.http_requests)
+        open_transport.assert_called_once_with(config.http_requests.max_concurrent_requests)
         self.assertTrue(http.closed)
 
 

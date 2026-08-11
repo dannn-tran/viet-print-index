@@ -34,7 +34,7 @@ class RequestSchedulerTest(unittest.TestCase):
         transport.request.return_value = response
         scheduler = Mock()
         client = HttpClient(
-            HttpRequestConfig(text_encoding="latin-1"),
+            HttpRequestConfig(response_text_encoding="latin-1"),
             transport=transport,
             scheduler=scheduler,
         )

@@ -209,7 +209,10 @@ def _parse_http_requests(raw: Mapping[str, object]) -> HttpRequestConfig:
         backoff_jitter_seconds=_parse_float(
             raw.get("backoff_jitter_seconds", 0.5), "http_requests.backoff_jitter_seconds"
         ),
-        text_encoding=_optional_string(raw.get("text_encoding"), "http_requests.text_encoding") or "utf-8",
+        response_text_encoding=(
+            _optional_string(raw.get("response_text_encoding"), "http_requests.response_text_encoding")
+            or "utf-8"
+        ),
     )
 
 
@@ -298,10 +301,11 @@ def _parse_required_date(raw: Mapping[str, object], field: str) -> date:
 
 def _validate_config(config: PipelineConfig) -> None:
     try:
-        codecs.lookup(config.http_requests.text_encoding)
+        codecs.lookup(config.http_requests.response_text_encoding)
     except LookupError as error:
         raise ValueError(
-            f"http_requests.text_encoding is not a known encoding: {config.http_requests.text_encoding!r}"
+            "http_requests.response_text_encoding is not a known encoding: "
+            f"{config.http_requests.response_text_encoding!r}"
         ) from error
     if config.http_requests.max_concurrent_requests < 1:
         raise ValueError("http_requests.max_concurrent_requests must be at least one")

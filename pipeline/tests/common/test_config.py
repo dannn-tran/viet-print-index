@@ -36,12 +36,12 @@ class PipelineConfigTest(unittest.TestCase):
             _parse_http_requests({
                 "max_concurrent_requests": 2,
                 "min_interval_seconds": 1.0,
-                "text_encoding": "latin-1",
+                "response_text_encoding": "latin-1",
             }),
             HttpRequestConfig(
                 max_concurrent_requests=2,
                 min_interval_seconds=1.0,
-                text_encoding="latin-1",
+                response_text_encoding="latin-1",
             ),
         )
 
