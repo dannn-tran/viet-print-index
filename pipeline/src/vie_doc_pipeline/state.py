@@ -13,7 +13,7 @@ from pathlib import Path
 import time
 
 from vie_doc_pipeline.common.config import PipelineConfig
-from vie_doc_pipeline.ledger.events import EventRecord, configuration_bound
+from vie_doc_pipeline.ledger.events import EventName, EventRecord, configuration_bound
 from vie_doc_pipeline.ledger.store import EventStore
 from vie_doc_pipeline.common.assets import SourceAsset, _source_asset_from_dict
 
@@ -30,7 +30,7 @@ class FailureState:
 
 @dataclass(frozen=True)
 class AssetState:
-    event: str | None = None
+    event: EventName | None = None
     at: str | None = None
     asset: SourceAsset | None = None
     failure: FailureState | None = None
@@ -88,7 +88,7 @@ class PipelineState:
         """Return the projected state for one asset, if known."""
         return self._assets.get(asset_key)
 
-    def asset_states_with_event(self, event: str) -> tuple[AssetState, ...]:
+    def asset_states_with_event(self, event: EventName) -> tuple[AssetState, ...]:
         """Return asset states whose latest lifecycle event matches."""
         return tuple(
             state
@@ -111,11 +111,11 @@ class PipelineState:
                 eligible.append(state.asset)
         return tuple(eligible)
 
-    def reprocessable_assets(self) -> tuple[tuple[str, SourceAsset], ...]:
+    def reprocessable_assets(self) -> tuple[SourceAsset, ...]:
         """Return source and image assets eligible for explicit reprocessing."""
         return tuple(
-            (key, state.asset)
-            for key, state in self._assets.items()
+            state.asset
+            for state in self._assets.values()
             if state.asset is not None and state.event in {"source_fetched", "image_normalized"}
         )
 
@@ -191,21 +191,40 @@ def _event_asset(event: EventRecord) -> SourceAsset | None:
 
 
 def _failure_from_event(event: EventRecord) -> FailureState:
+    retryable = event.data.get("retryable", True)
+    attempts = event.data.get("attempts", 1)
+    retry_not_before = event.data.get("retry_not_before")
+    if not isinstance(retryable, bool):
+        raise ValueError("failed event retryable must be a boolean")
+    if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
+        raise ValueError("failed event attempts must be a positive integer")
+    if retry_not_before is not None and (
+        isinstance(retry_not_before, bool) or not isinstance(retry_not_before, (int, float))
+    ):
+        raise ValueError("failed event retry_not_before must be a number")
     return FailureState(
         at=event.at,
         stage=_string_data(event, "stage") or "unknown",
         error=_string_data(event, "error") or "unknown",
-        retryable=bool(event.data.get("retryable", True)),
-        attempts=int(event.data.get("attempts", 1)),
-        retry_not_before=float(event.data["retry_not_before"]) if "retry_not_before" in event.data else None,
+        retryable=retryable,
+        attempts=attempts,
+        retry_not_before=float(retry_not_before) if retry_not_before is not None else None,
     )
 
 
 def _string_data(event: EventRecord, field: str) -> str | None:
     value = event.data.get(field)
-    return str(value) if value is not None else None
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"event field {field!r} must be a string")
+    return value
 
 
 def _tuple_data(event: EventRecord, field: str) -> tuple[str, ...]:
     value = event.data.get(field)
-    return tuple(str(item) for item in value) if isinstance(value, list) else ()
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError(f"event field {field!r} must be a list of strings")
+    return tuple(value)

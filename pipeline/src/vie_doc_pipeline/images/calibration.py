@@ -21,13 +21,13 @@ class CalibrationSummary:
     variants: tuple[CalibrationVariantSummary, ...] = ()
     hints: tuple[str, ...] = ()
 
-_VARIANTS: list[tuple[str, ExplodeParams]] = [
+_VARIANTS: tuple[tuple[str, ExplodeParams], ...] = (
     ("raw", ExplodeParams()),
     ("render", ExplodeParams(preserve_crop=True)),
     ("render+negate", ExplodeParams(preserve_crop=True, negate_png=True)),
     ("render+no-text", ExplodeParams(preserve_crop=True, no_text=True)),
     ("render+no-text+negate", ExplodeParams(preserve_crop=True, no_text=True, negate_png=True)),
-]
+)
 
 
 def run_image_calibration(config: PipelineConfig, pdf_path: Path, out_dir: Path | None = None) -> CalibrationSummary:

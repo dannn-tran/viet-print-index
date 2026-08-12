@@ -59,6 +59,62 @@ control flow, interfaces, effects, and failure modes are evident to a reader.
   boundary where independently defined or third-party implementations should
   participate structurally. Keep concrete implementation details internal.
 
+## Apply the boundary decisions consistently
+
+The following trade-offs summarize recurring design reviews. They are decision
+rules, not requirements to maximize abstraction.
+
+- **One owner per policy.** Keeping retries, decoding, deduplication, limits,
+  and validation in one layer prevents contradictory behaviour and makes a
+  change local. The cost is that a boundary may need a small explicit
+  parameter or context; accept that cost instead of duplicating the policy.
+- **A service owns the state it needs.** A service object is clearer when it
+  represents one command, retains its stable dependencies, and exposes one
+  operation such as `execute`. Passing a state/config pair through every
+  helper obscures ownership. Do not turn every function into a method merely
+  to avoid an argument: pure transformations should remain functions.
+- **Factories own variant dispatch and resource creation.** Matching a closed
+  source/target variant once keeps implementations comparable and prevents
+  repeated discriminator branches. The trade-off is that adding a variant
+  requires changing the factory and its contract; that is desirable for a
+  closed family and should be covered by a dispatch test.
+- **Keep event persistence, projection, and workflows distinct.** An event
+  store persists and replays records; an application-state object owns the
+  store and applies records to its projection; services perform domain work
+  through that state. This keeps JSONL, replay, and configuration binding out
+  of callers, while still making event effects explicit.
+- **Use explicit resource lifetimes and named capabilities.** A factory or
+  context manager should create and close HTTP, storage, and worker resources
+  at the narrowest workflow boundary. A small named capability object is
+  preferable to a chain of ad-hoc callbacks when a dependency has state or a
+  lifetime. The trade-off is a little construction ceremony; hidden clients,
+  locks, and patches cost more in long-lived code.
+- **Partition work before adding coordination.** An orchestrator should assign
+  each item once and workers should return outcomes; locks should protect
+  shared persistence, not act as an implicit task queue. This improves
+  restartability and observability. Use a lock when a shared external store
+  truly requires atomicity, and document the process-boundary assumption.
+- **Keep configuration for user policy, not implementation trivia.** Parse
+  TOML/JSON once into typed variants. Put a source invariant in its adapter or
+  a per-call argument; put a user-tunable policy in configuration. This avoids
+  a “god config”, but hardcoded invariants must have a clear owner and a test.
+- **Prefer direct, linear Python over decorative functional style.** A loop,
+  one comprehension, or one generator is usually clearer than composing
+  `map`, `filter`, `partial`, and nested comprehensions. Functional style is
+  valuable for pure transformations; it is not a reason to hide effects or
+  introduce a class/callback with no independent responsibility.
+- **Treat names and visibility as contracts.** Action methods use verbs and
+  describe effects (`fetch`, `normalize`, `check_status`); values use nouns.
+  Comparable implementations use comparable names. Keep persistence details
+  such as `jsonl` out of domain names, and make helpers private unless callers
+  need their semantics. Do not make a method private solely to reduce its
+  line count; scope follows the public contract.
+- **Make invalid states and failure semantics visible.** Immutable records,
+  discriminated variants, named result records, explicit retry classes, and
+  early boundary validation make failures diagnosable. The cost is more types
+  and validation code; that is justified at I/O and persistence boundaries,
+  not for every local variable.
+
 ## Make control flow linear and unsurprising
 
 - Prefer guard clauses and inverted conditions to reduce indentation.

@@ -44,8 +44,9 @@ class OcrJobSubmissionService:
 
         command = RunBatchOcrCommand(
             input_bucket=target.bucket,
+            input_file_prefix=target.images_prefix,
             output_bucket=target.bucket,
-            output_dir=target.ocr_output_prefix,
+            output_prefix=target.ocr_output_prefix,
             language_hints=config.ocr.language_hints,
         )
         uri_to_asset = {f"gs://{target.bucket}/{asset.target_path}": asset for asset in assets}

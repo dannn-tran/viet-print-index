@@ -5,7 +5,6 @@ requires-python = ">=3.13"
 dependencies = [
     "typer",
     "gc-vision-adapter",
-    "vie-doc-data",
     "pymupdf>=1.25",
     "urllib3>=2.0",
 ]
@@ -20,12 +19,10 @@ package = true
 
 [tool.uv.sources]
 gc-vision-adapter = { workspace = true }
-vie-doc-data = { workspace = true }
 
 [tool.uv.workspace]
 members = [
     "packages/gc-vision-adapter",
-    "packages/vie-doc-data",
 ]
 
 [tool.ruff.lint]

@@ -24,6 +24,19 @@ from vie_doc_pipeline.images.normalize import ImageNormalizationService
 
 
 class AssetDiscoveryTest(unittest.TestCase):
+    def test_rejects_unknown_source_item_kind(self) -> None:
+        config = PipelineConfig(
+            publication=PublicationConfig(id="pub", name="Publication"),
+            target=GcsTarget("project", "bucket", "pub/pdf", "pub/images", "pub/ocr"),
+            source=UrlListPdfSource(urls=()),
+            explode=ExplodeParams(),
+            ocr=OcrConfig(),
+            config_toml="unknown-kind-test",
+        )
+
+        with self.assertRaisesRegex(ValueError, "Unknown source item kind"):
+            SourceItemAssetMapper(config).to_asset(Mock(kind="audio", source_url="https://example.test/audio"))
+
     def test_pdf_document_identity_uses_decoded_file_stem(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig(id="doi-moi", name="Đời Mới"),

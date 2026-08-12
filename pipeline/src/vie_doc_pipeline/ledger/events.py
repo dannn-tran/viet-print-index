@@ -5,11 +5,16 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from vie_doc_pipeline.common.assets import SourceAsset
 
 Asset = SourceAsset
+
+EventName = Literal[
+    "configuration_bound", "source_discovered", "source_fetched", "image_normalized",
+    "ocr_job_submitted", "ocr_output_available", "source_inverted", "image_inverted", "failed",
+]
 
 
 @dataclass(frozen=True)
@@ -35,17 +40,17 @@ class EventRecord:
         asset_key = raw.get("asset_key")
         at = raw.get("at")
         data = raw.get("data")
-        if event not in _EVENT_NAMES:
+        if not isinstance(event, str) or event not in _EVENT_NAMES:
             raise ValueError(f"unknown event record {event!r}")
         if not isinstance(asset_key, str) or not isinstance(at, str) or not isinstance(data, dict):
             raise ValueError("event record has invalid fields")
-        return cls(event=event, asset_key=asset_key, at=at, data=data)
+        return cls(event=cast(EventName, event), asset_key=asset_key, at=at, data=data)
 
 
-_EVENT_NAMES = {
+_EVENT_NAMES: frozenset[EventName] = frozenset({
     "configuration_bound", "source_discovered", "source_fetched", "image_normalized",
     "ocr_job_submitted", "ocr_output_available", "source_inverted", "image_inverted", "failed",
-}
+})
 
 
 def _utc_now() -> str:
@@ -106,12 +111,6 @@ def source_inverted(source_id: str) -> EventRecord:
 
 def image_inverted(image_key: str) -> EventRecord:
     return _event("image_inverted", image_key, {"inverted": True})
-
-
-EventName = Literal[
-    "configuration_bound", "source_discovered", "source_fetched", "image_normalized",
-    "ocr_job_submitted", "ocr_output_available", "source_inverted", "image_inverted", "failed",
-]
 
 
 def _event(event: EventName, asset_key: str, data: dict[str, object]) -> EventRecord:

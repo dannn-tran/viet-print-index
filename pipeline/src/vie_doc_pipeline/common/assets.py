@@ -28,6 +28,9 @@ class PdfAsset:
 
     @classmethod
     def from_dict(cls, raw: dict[str, object]) -> "PdfAsset":
+        kind = raw.get("kind")
+        if kind != "pdf":
+            raise ValueError(f"Invalid PDF asset kind: {kind!r}")
         return cls(
             publication_id=_required_string(raw, "publication_id"),
             document_id=_required_string(raw, "document_id"),
@@ -45,7 +48,7 @@ class ImageAsset:
     page_id: str
     source_url: str
     target_path: str
-    kind: AssetKind = "image"
+    kind: Literal["image"] = "image"
     width: int | None = None
     height: int | None = None
     issue_label: str | None = None
@@ -61,7 +64,7 @@ class ImageAsset:
 
     @classmethod
     def from_dict(cls, raw: dict[str, object]) -> "ImageAsset":
-        kind = raw.get("kind", "image")
+        kind = raw.get("kind")
         if kind != "image":
             raise ValueError(f"Invalid image asset kind: {kind!r}")
         return cls(
@@ -88,7 +91,7 @@ def _source_asset_from_dict(raw: dict[str, object]) -> SourceAsset:
     kind = raw.get("kind")
     if kind == "pdf":
         return PdfAsset.from_dict(raw)
-    if kind in (None, "image"):
+    if kind == "image":
         return ImageAsset.from_dict(raw)
     raise ValueError(f"Unknown source asset kind: {kind!r}")
 

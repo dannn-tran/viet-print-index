@@ -90,9 +90,9 @@ def _iter_normalization_candidates(
         case AllNormalizationCandidates():
             candidates = (item.asset for item in state.asset_states_with_event("source_fetched") if item.asset is not None)
         case SourceNormalizationCandidates():
-            candidates = (asset for _, asset in state.reprocessable_assets() if _source_id(asset) == selection.source_id)
+            candidates = (asset for asset in state.reprocessable_assets() if _source_id(asset) == selection.source_id)
         case ImageNormalizationCandidates():
-            candidates = (asset for key, asset in state.reprocessable_assets() if key == selection.image_key)
+            candidates = (asset for asset in state.reprocessable_assets() if asset.key == selection.image_key)
     yield from islice(candidates, max_items)
 
 

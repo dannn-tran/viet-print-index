@@ -9,7 +9,6 @@ resolution-markers = [
 [manifest]
 members = [
     "gc-vision-adapter",
-    "vie-doc-data",
     "vie-doc-pipeline",
 ]
 
@@ -598,11 +597,6 @@ wheels = [
 ]
 
 [[package]]
-name = "vie-doc-data"
-version = "0.1.0"
-source = { editable = "packages/vie-doc-data" }
-
-[[package]]
 name = "vie-doc-pipeline"
 version = "0.1.0"
 source = { editable = "." }
@@ -611,7 +605,6 @@ dependencies = [
     { name = "pymupdf" },
     { name = "typer" },
     { name = "urllib3" },
-    { name = "vie-doc-data" },
 ]
 
 [package.dev-dependencies]
@@ -625,7 +618,6 @@ requires-dist = [
     { name = "pymupdf", specifier = ">=1.25" },
     { name = "typer" },
     { name = "urllib3", specifier = ">=2.0" },
-    { name = "vie-doc-data", editable = "packages/vie-doc-data" },
 ]
 
 [package.metadata.requires-dev]

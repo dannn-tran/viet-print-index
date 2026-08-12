@@ -21,32 +21,36 @@ class SourceItemAssetMapper:
 
     def to_asset(self, item: DiscoveredSourceItem) -> SourceAsset:
         """Convert one source-provider record into a durable asset identity."""
-        if item.kind == "image":
-            if not item.issue_id or not item.page_id:
-                raise ValueError(
-                    f"Image source item is missing issue/page identity: {item.source_url}"
+        match item.kind:
+            case "image":
+                if not item.issue_id or not item.page_id:
+                    raise ValueError(
+                        f"Image source item is missing issue/page identity: {item.source_url}"
+                    )
+                return ImageAsset(
+                    publication_id=self.config.publication.id,
+                    issue_id=item.issue_id,
+                    page_id=item.page_id,
+                    source_url=item.source_url,
+                    target_path=f"{self.config.target.images_prefix}/{item.issue_label or item.issue_id}/{item.page_id}.jpg",
+                    width=item.width,
+                    height=item.height,
+                    issue_label=item.issue_label,
                 )
-            return ImageAsset(
-                publication_id=self.config.publication.id,
-                issue_id=item.issue_id,
-                page_id=item.page_id,
-                source_url=item.source_url,
-                target_path=f"{self.config.target.images_prefix}/{item.issue_label or item.issue_id}/{item.page_id}.jpg",
-                width=item.width,
-                height=item.height,
-                issue_label=item.issue_label,
-            )
-        filename = (
-            PurePosixPath(urllib.parse.urlsplit(item.source_url).path).name
-            or PurePosixPath(item.source_url).name
-        )
-        document_id = urllib.parse.unquote(filename).removesuffix(".pdf")
-        return PdfAsset(
-            publication_id=self.config.publication.id,
-            document_id=document_id,
-            source_url=item.source_url,
-            target_path=f"{self.config.target.pdf_prefix}/{filename}",
-        )
+            case "pdf":
+                filename = (
+                    PurePosixPath(urllib.parse.urlsplit(item.source_url).path).name
+                    or PurePosixPath(item.source_url).name
+                )
+                document_id = urllib.parse.unquote(filename).removesuffix(".pdf")
+                return PdfAsset(
+                    publication_id=self.config.publication.id,
+                    document_id=document_id,
+                    source_url=item.source_url,
+                    target_path=f"{self.config.target.pdf_prefix}/{filename}",
+                )
+            case _:
+                raise ValueError(f"Unknown source item kind: {item.kind!r}")
 
 
 class SourceAssetDiscoveryService:

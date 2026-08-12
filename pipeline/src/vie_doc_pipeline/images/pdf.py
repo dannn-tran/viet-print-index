@@ -12,6 +12,10 @@ class ExplodeParams:
     no_text: bool = False
     dpi: int = 300
 
+    def __post_init__(self) -> None:
+        if self.dpi < 1:
+            raise ValueError("dpi must be at least one")
+
 
 def explode_pdf_bytes(pdf_bytes: bytes, params: ExplodeParams) -> list[tuple[str, bytes]]:
     """Explode a PDF into page images entirely in memory.
@@ -19,29 +23,31 @@ def explode_pdf_bytes(pdf_bytes: bytes, params: ExplodeParams) -> list[tuple[str
     Returns a list of (filename, image_bytes) pairs.
     """
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        if params.no_annotations:
+            for page in doc:
+                for annot in list(page.annots()):
+                    page.delete_annot(annot)
 
-    if params.no_annotations:
-        for page in doc:
-            for annot in list(page.annots()):
-                page.delete_annot(annot)
+        if params.no_text:
+            for page in doc:
+                page.add_redact_annot(page.rect)
+                page.apply_redactions(images=0, graphics=0)
 
-    if params.no_text:
-        for page in doc:
-            page.add_redact_annot(page.rect)
-            page.apply_redactions(images=0, graphics=0)
+        if params.preserve_crop or params.preserve_orientation:
+            results = _render_pages(doc, params.dpi, params.preserve_crop)
+        else:
+            results = _extract_raw(doc)
 
-    if params.preserve_crop or params.preserve_orientation:
-        results = _render_pages(doc, params.dpi, params.preserve_crop)
-    else:
-        results = _extract_raw(doc)
+        if params.negate_png:
+            results = [
+                (name, _negate_png_bytes(data)) if name.endswith(".png") else (name, data)
+                for name, data in results
+            ]
 
-    if params.negate_png:
-        results = [
-            (name, _negate_png_bytes(data)) if name.endswith(".png") else (name, data)
-            for name, data in results
-        ]
-
-    return results
+        return results
+    finally:
+        doc.close()
 
 
 def _extract_raw(doc: fitz.Document) -> list[tuple[str, bytes]]:

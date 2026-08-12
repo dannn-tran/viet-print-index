@@ -6,8 +6,8 @@ import hashlib
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from dataclasses import dataclass
+from collections.abc import Generator
 from pathlib import Path, PurePosixPath
-from collections.abc import Generator, Iterator
 
 from google.cloud import storage as gcs_storage
 
@@ -42,8 +42,8 @@ class TargetStore(ABC):
 
 class LocalTargetStore(TargetStore):
     def __init__(self, target: LocalTarget) -> None:
-        self.root = Path(target.root).expanduser().resolve()
-        self.root.mkdir(parents=True, exist_ok=True)
+        self._root = Path(target.root).expanduser().resolve()
+        self._root.mkdir(parents=True, exist_ok=True)
 
     def read_bytes(self, path: str) -> bytes:
         return self._resolve(path).read_bytes()
@@ -65,32 +65,32 @@ class LocalTargetStore(TargetStore):
 
     def _resolve(self, path: str) -> Path:
         relative = PurePosixPath(path)
-        target = (self.root / Path(*relative.parts)).resolve()
-        if target != self.root and self.root not in target.parents:
+        target = (self._root / Path(*relative.parts)).resolve()
+        if target != self._root and self._root not in target.parents:
             raise ValueError(f"Target path escapes local root: {path!r}")
         return target
 
 
 class GcsTargetStore(TargetStore):
     def __init__(self, target: GcsTarget) -> None:
-        self.client = gcs_storage.Client(project=target.project)
-        self.bucket = self.client.bucket(target.bucket)
+        self._client = gcs_storage.Client(project=target.project)
+        self._bucket = self._client.bucket(target.bucket)
 
     def read_bytes(self, path: str) -> bytes:
-        return self.bucket.blob(path).download_as_bytes(timeout=600)
+        return self._bucket.blob(path).download_as_bytes(timeout=600)
 
     def write_bytes(self, path: str, data: bytes, *, content_type: str) -> None:
-        self.bucket.blob(path).upload_from_string(data, content_type=content_type, timeout=600)
+        self._bucket.blob(path).upload_from_string(data, content_type=content_type, timeout=600)
 
     def inspect(self, path: str) -> StoredObject | None:
-        blob = self.bucket.blob(path)
-        if not blob.exists(self.client):
+        blob = self._bucket.blob(path)
+        if not blob.exists(self._client):
             return None
-        blob.reload(self.client)
+        blob.reload(self._client)
         return StoredObject(blob.md5_hash or "unknown", blob.size or 0)
 
     def close(self) -> None:
-        self.client.close()
+        self._client.close()
 
 
 @contextmanager
@@ -101,6 +101,8 @@ def open_target_store(target: TargetStorage) -> Generator[TargetStore, None, Non
             store = LocalTargetStore(target)
         case GcsTarget():
             store = GcsTargetStore(target)
+        case _:
+            raise TypeError(f"Unsupported target variant: {target!r}")
     try:
         yield store
     finally:

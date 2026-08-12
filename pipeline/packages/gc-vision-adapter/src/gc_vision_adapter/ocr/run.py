@@ -1,8 +1,8 @@
 import itertools
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 from google.api_core.client_options import ClientOptions
 from google.api_core import exceptions as google_exceptions
@@ -14,23 +14,37 @@ from google.cloud import vision
 logger = logging.getLogger(__name__)
 
 
-DEFAULT_OCR_INPUT_EXTS = ('png', 'jpg', 'jpeg', 'tiff', 'tif')
-DEFAULT_OCR_INPUT_BATCHSIZE = 100
-DEFAULT_OCR_OUTPUT_BATCHSIZE = 20
+DEFAULT_OCR_INPUT_EXTENSIONS = ("png", "jpg", "jpeg", "tiff", "tif")
+DEFAULT_OCR_INPUT_BATCH_SIZE = 100
+DEFAULT_OCR_OUTPUT_BATCH_SIZE = 20
 DEFAULT_OCR_BATCH_PROCESS_TIMEOUT_SECONDS = 900
 
 
 @dataclass(frozen=True)
 class RunBatchOcrCommand:
-    input_bucket: str = ""
-    input_file_prefix: str = ""
-    input_file_exts: tuple[str, ...] = DEFAULT_OCR_INPUT_EXTS
-    input_batchsize: int = DEFAULT_OCR_INPUT_BATCHSIZE
-    output_bucket: str = ""
-    output_dir: str = ""
-    output_batchsize: int = DEFAULT_OCR_OUTPUT_BATCHSIZE
+    input_bucket: str
+    input_file_prefix: str
+    output_bucket: str
+    output_prefix: str
+    input_file_extensions: tuple[str, ...] = DEFAULT_OCR_INPUT_EXTENSIONS
+    input_batch_size: int = DEFAULT_OCR_INPUT_BATCH_SIZE
+    output_batch_size: int = DEFAULT_OCR_OUTPUT_BATCH_SIZE
     language_hints: tuple[str, ...] = ()
     batch_process_timeout_seconds: int = DEFAULT_OCR_BATCH_PROCESS_TIMEOUT_SECONDS
+
+    def __post_init__(self) -> None:
+        if not self.input_bucket:
+            raise ValueError("input_bucket must not be empty")
+        if not self.output_bucket:
+            raise ValueError("output_bucket must not be empty")
+        if not self.output_prefix:
+            raise ValueError("output_prefix must not be empty")
+        if self.input_batch_size < 1:
+            raise ValueError("input_batch_size must be at least one")
+        if self.output_batch_size < 1:
+            raise ValueError("output_batch_size must be at least one")
+        if self.batch_process_timeout_seconds < 1:
+            raise ValueError("batch_process_timeout_seconds must be at least one")
 
 
 @dataclass(frozen=True)
@@ -40,23 +54,23 @@ class SubmittedOcrBatch:
     output_prefix: str
 
 
-def batch_ocr(project_id: str, cmd: RunBatchOcrCommand):
+def batch_ocr(project_id: str, cmd: RunBatchOcrCommand) -> None:
     storage_client = storage.Client(project=project_id)
     try:
         image_uris = tuple(
             f"gs://{cmd.input_bucket}/{blob.name}"
             for blob in storage_client.list_blobs(cmd.input_bucket, prefix=cmd.input_file_prefix)
-            if not cmd.input_file_exts or blob.name.lower().endswith(cmd.input_file_exts)
+            if not cmd.input_file_extensions or blob.name.lower().endswith(cmd.input_file_extensions)
         )
     finally:
         storage_client.close()
 
     vision_client = vision.ImageAnnotatorClient(client_options=ClientOptions(quota_project_id=project_id))
     try:
-        output_uri = f"gs://{cmd.output_bucket}/{cmd.output_dir}".rstrip("/")
+        output_uri = f"gs://{cmd.output_bucket}/{cmd.output_prefix}".rstrip("/")
         ocr_ops: list[tuple[int, operation.Operation]] = [
-            (i, _submit_ocr_batch(vision_client, i, chunk, output_uri, cmd.output_batchsize, cmd.language_hints))
-            for i, chunk in enumerate(itertools.batched(image_uris, cmd.input_batchsize))
+            (i, _submit_ocr_batch(vision_client, i, chunk, output_uri, cmd.output_batch_size, cmd.language_hints))
+            for i, chunk in enumerate(itertools.batched(image_uris, cmd.input_batch_size))
         ]
         logger.info("All %s batches submitted (%s images total). Waiting...", len(ocr_ops), len(image_uris))
 
@@ -90,9 +104,9 @@ def submit_ocr_batches(
     """
     vision_client = vision.ImageAnnotatorClient(client_options=ClientOptions(quota_project_id=project_id))
     try:
-        base_output_uri = f"gs://{cmd.output_bucket}/{cmd.output_dir}".rstrip("/")
+        base_output_uri = f"gs://{cmd.output_bucket}/{cmd.output_prefix}".rstrip("/")
         submitted: list[SubmittedOcrBatch] = []
-        for batch_id, chunk in enumerate(itertools.batched(tuple(image_uris), cmd.input_batchsize)):
+        for batch_id, chunk in enumerate(itertools.batched(tuple(image_uris), cmd.input_batch_size)):
             job_id = uuid.uuid4().hex
             output_prefix = f"{base_output_uri}/jobs/{job_id}/batch_{batch_id}/"
             _submit_ocr_batch(
@@ -100,7 +114,7 @@ def submit_ocr_batches(
                 batch_id,
                 chunk,
                 output_prefix.removesuffix(f"/batch_{batch_id}/"),
-                cmd.output_batchsize,
+                cmd.output_batch_size,
                 cmd.language_hints,
             )
             logger.info("Submitted OCR job %s (%s images) → %s", job_id, len(chunk), output_prefix)
@@ -114,9 +128,9 @@ def _submit_ocr_batch(
     batch_id: int,
     input_uris: tuple[str, ...],
     output_uri: str,
-    output_batchsize: int,
+    output_batch_size: int,
     language_hints: tuple[str, ...],
-):
+) -> operation.Operation:
     batch_output_uri = f"{output_uri}/batch_{batch_id}/"
     op = vision_client.async_batch_annotate_images(
         requests=[
@@ -129,7 +143,7 @@ def _submit_ocr_batch(
         ],
         output_config=vision.OutputConfig(
             gcs_destination=vision.GcsDestination(uri=batch_output_uri),
-            batch_size=output_batchsize,
+            batch_size=output_batch_size,
         ),
     )
 
