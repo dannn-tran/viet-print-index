@@ -107,7 +107,7 @@ class _FakeHttpClient:
     def __init__(self) -> None:
         self.closed = False
 
-    def fetch_text(self, url: str) -> str:
+    def fetch_text(self, url: str, *, encoding: str) -> str:
         if "cl=CL1" in url:
             return '<a href="?a=d&amp;d=WNyf19510101">1</a>'
         return "var documentOID = 'WNyf19510101'; var pageImageSizes = { '1.1':{'w':10,'h':20} };"

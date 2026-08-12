@@ -23,6 +23,8 @@ from vie_doc_pipeline.sources.pdf import (
 )
 from vie_doc_pipeline.sources.veridian import iter_source_items_from_veridian
 
+_WEB_PAGE_HTML_ENCODING = "utf-8"
+
 
 @dataclass(frozen=True)
 class UrlSequenceSourceItemProvider(SourceItemProvider):
@@ -70,7 +72,7 @@ class WebPageSourceItemProvider(SourceItemProvider):
     def iter_source_items(self) -> Iterator[DiscoveredSourceItem]:
         yield from iter_source_items_from_web_page(
             self.source.page_url,
-            self.http.fetch_text(self.source.page_url),
+            self.http.fetch_text(self.source.page_url, encoding=_WEB_PAGE_HTML_ENCODING),
         )
 
 

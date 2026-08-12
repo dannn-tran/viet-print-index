@@ -150,7 +150,6 @@ max_attempts = 5
 backoff_factor = 1.0
 backoff_max_seconds = 30.0
 backoff_jitter_seconds = 0.5
-response_text_encoding = "utf-8"
 ```
 
 The interval applies to every initial request and retry across worker

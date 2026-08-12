@@ -26,7 +26,6 @@ class HttpRequestConfig:
     backoff_factor: float = 1.0
     backoff_max_seconds: float = 30.0
     backoff_jitter_seconds: float = 0.5
-    response_text_encoding: str = "utf-8"
 
 
 @dataclass(frozen=True)
@@ -137,12 +136,10 @@ class HttpClient:
     def __init__(
         self,
         retry_policy_factory: RetryPolicyFactory,
-        response_text_encoding: str,
         transport: HttpTransport,
         scheduler: RequestStartScheduler,
     ) -> None:
         self._retry_policy_factory = retry_policy_factory
-        self._response_text_encoding = response_text_encoding
         self._transport = transport
         self._scheduler = scheduler
 
@@ -167,9 +164,10 @@ class HttpClient:
         self._scheduler.wait_for_start()
         return self._transport.request("GET", url, retries=False, preload_content=True)
 
-    def fetch_text(self, url: str) -> str:
+    def fetch_text(self, url: str, *, encoding: str) -> str:
+        """Fetch and decode a response using the caller's content encoding."""
         data = self.fetch_bytes(url)
-        return data.decode(self._response_text_encoding, errors="replace")
+        return data.decode(encoding, errors="replace")
 
     def close(self) -> None:
         self._transport.clear()
@@ -197,7 +195,6 @@ class HttpClientFactory:
                         backoff_max_seconds=self._policy.backoff_max_seconds,
                         backoff_jitter_seconds=self._policy.backoff_jitter_seconds,
                     ),
-                    response_text_encoding=self._policy.response_text_encoding,
                     transport=_create_transport(self._policy.max_concurrent_requests),
                     scheduler=ThreadSafeRequestStartScheduler(
                         self._policy.min_interval_seconds

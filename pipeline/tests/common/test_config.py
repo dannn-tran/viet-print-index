@@ -1,8 +1,25 @@
 from pathlib import Path
 import tempfile
 import unittest
+from datetime import date
 
-from vie_doc_pipeline.common.config import LocalTarget, UrlSequencePdfSource, _parse_explode, _parse_http_requests, _parse_ocr, _parse_source, _parse_target, load_config
+from vie_doc_pipeline.common.config import (
+    GcsTarget,
+    LocalTarget,
+    OcrConfig,
+    PipelineConfig,
+    PublicationConfig,
+    UrlSequencePdfSource,
+    VeridianSource,
+    _parse_explode,
+    _parse_http_requests,
+    _parse_ocr,
+    _parse_source,
+    _parse_target,
+    _validate_config,
+    load_config,
+)
+from vie_doc_pipeline.images.pdf import ExplodeParams
 from vie_doc_pipeline.http import HttpRequestConfig
 
 
@@ -36,12 +53,10 @@ class PipelineConfigTest(unittest.TestCase):
             _parse_http_requests({
                 "max_concurrent_requests": 2,
                 "min_interval_seconds": 1.0,
-                "response_text_encoding": "latin-1",
             }),
             HttpRequestConfig(
                 max_concurrent_requests=2,
                 min_interval_seconds=1.0,
-                response_text_encoding="latin-1",
             ),
         )
 
@@ -93,3 +108,19 @@ title_id = "WNyf"
 """, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "from_date"):
                 load_config(Path(directory) / "example.toml")
+
+    def test_rejects_reversed_veridian_date_range(self) -> None:
+        with self.assertRaisesRegex(ValueError, "from_date must not be after"):
+            _validate_config(PipelineConfig(
+                publication=PublicationConfig("pub", "Publication"),
+                target=GcsTarget("project", "bucket", "pdf", "images", "ocr"),
+                source=VeridianSource(
+                    "https://example.test/catalogue",
+                    "https://example.test/images",
+                    "WNyf",
+                    date(1952, 1, 1),
+                    date(1951, 1, 1),
+                ),
+                explode=ExplodeParams(),
+                ocr=OcrConfig(),
+            ))

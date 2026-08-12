@@ -70,7 +70,7 @@ class _FakeHttp:
     def __init__(self, requested: list[str]) -> None:
         self.requested = requested
 
-    def fetch_text(self, url: str) -> str:
+    def fetch_text(self, url: str, *, encoding: str) -> str:
         self.requested.append(url)
         if "cl=CL1" in url:
             return '<a href="?a=d&amp;d=WNyf19510101">1</a><a href="?a=d&amp;d=WNyf19510102">2</a>'

@@ -48,12 +48,14 @@ class RequestSchedulerTest(unittest.TestCase):
                 backoff_max_seconds=0.0,
                 backoff_jitter_seconds=0.0,
             ),
-            response_text_encoding="latin-1",
             transport=transport,
             scheduler=scheduler,
         )
 
-        self.assertEqual(client.fetch_text("https://example.test/issue"), "café")
+        self.assertEqual(
+            client.fetch_text("https://example.test/issue", encoding="latin-1"),
+            "café",
+        )
         transport.request.assert_called_once()
         scheduler.wait_for_start.assert_called_once_with()
         response.release_conn.assert_called_once_with()

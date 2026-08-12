@@ -1,8 +1,8 @@
 """Veridian catalogue parsing and native-page URL construction.
 
-All deployment-specific endpoints are supplied by ``VeridianSource``. Functions
-accept a fetch callable, keeping HTML parsing and URL construction testable
-without network state.
+All deployment-specific endpoints are supplied by ``VeridianSource``. HTML
+parsing and URL construction remain separate from the HTTP request boundary so
+they are testable without network state.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 _ISSUE_RE = re.compile(r"[?&]d=([A-Za-z0-9]+\d{8})")
 _DOCUMENT_OID_RE = re.compile(r"var documentOID = '([^']+)'\s*;")
 _PAGE_SIZE_RE = re.compile(r"'([0-9]+\.[0-9]+)':\{'w':(\d+),'h':(\d+)\}")
+_VERIDIAN_HTML_ENCODING = "latin-1"
 
 
 @dataclass(frozen=True)
@@ -54,12 +55,18 @@ def iter_source_items_from_veridian(
 ) -> Iterator[DiscoveredSourceItem]:
     """Discover native full-page images from a configured Veridian catalogue."""
     catalogue_url = config.catalogue_url.rstrip("/")
-    catalogue_html = http.fetch_text(_catalogue_url_for(catalogue_url, a="cl", cl="CL1", sp=config.title_id, ai="1"))
+    catalogue_html = http.fetch_text(
+        _catalogue_url_for(catalogue_url, a="cl", cl="CL1", sp=config.title_id, ai="1"),
+        encoding=_VERIDIAN_HTML_ENCODING,
+    )
     issues = sorted(_issues_from_catalogue_html(catalogue_html, config.title_id), key=lambda issue: issue.published_on)
     for issue in issues:
         if not config.from_date <= issue.published_on <= config.to_date:
             continue
-        issue_html = http.fetch_text(_catalogue_url_for(catalogue_url, a="d", d=issue.oid))
+        issue_html = http.fetch_text(
+            _catalogue_url_for(catalogue_url, a="d", d=issue.oid),
+            encoding=_VERIDIAN_HTML_ENCODING,
+        )
         for page in _parse_pages(issue_html, issue.oid):
             yield DiscoveredSourceItem(
                 kind="image",
