@@ -44,6 +44,9 @@ capability without managing its lifetime.
 | **Python** (`vie-pipeline`) | Acquire source assets, normalize durable presentation/OCR images, manage GCV OCR jobs |
 | **Scala** (`vpi`) | Stream OCR JSON → SQLite FTS5, keyword search, full-text retrieval, browse |
 
+Source code is grouped by language under `python/` and `scala/`. Publication
+configurations and shared research data remain at the repository root.
+
 ---
 
 ## Quick Start
@@ -58,8 +61,8 @@ capability without managing its lifetime.
 ### Setup
 
 ```sh
-cd pipeline && uv sync   # install Python deps
-cd ../search && mill __.compile   # compile Scala
+uv sync --project python   # install Python dependencies
+cd scala/search && mill __.compile   # compile Scala
 ```
 
 ---
@@ -82,7 +85,7 @@ Each pipeline configuration has a file in `sources/<id>.toml`. Current configura
 ### Adding a new pipeline configuration
 
 1. Create `sources/<id>.toml` (copy an existing one as a template)
-2. Calibrate PDF extraction: `vie-pipeline images calibrate <config-path> --pdf <sample.pdf>`
+2. Calibrate PDF extraction: `uv run --project python vie-pipeline images calibrate <config-path> --pdf <sample.pdf>`
 3. Review `calibrate/<id>/` variants, update `[explode]` section in TOML
 4. Run the pipeline (see below)
 
@@ -98,11 +101,11 @@ All source types use the same resumable workflow, backed by an append-only
 JSONL event store at `.pipeline-state/v2/<config-name>.jsonl` by default:
 
 ```sh
-vie-pipeline source discover <config-path>  # enumerate original source records
-vie-pipeline source fetch <config-path>     # fetch originals into target storage
-vie-pipeline images normalize <config-path> # create presentation/OCR image assets
-vie-pipeline ocr submit-jobs <config-path>  # start asynchronous OCR jobs
-vie-pipeline ocr check-status <config-path> # report completed/pending OCR output
+uv run --project python vie-pipeline source discover <config-path>  # enumerate original source records
+uv run --project python vie-pipeline source fetch <config-path>     # fetch originals into target storage
+uv run --project python vie-pipeline images normalize <config-path> # create presentation/OCR image assets
+uv run --project python vie-pipeline ocr submit-jobs <config-path>  # start asynchronous OCR jobs
+uv run --project python vie-pipeline ocr check-status <config-path> # report completed/pending OCR output
 ```
 
 ### Workflow contracts
@@ -192,9 +195,9 @@ images are retained unchanged and listed by `images review`; use `--inverted`
 for an issue/PDF or a specific image when correction is needed:
 
 ```sh
-vie-pipeline images review <config-path>
-vie-pipeline images normalize <config-path> --source-id <issue-or-pdf-id> --inverted
-vie-pipeline images normalize <config-path> --image-id <event-store-image-key> --inverted
+uv run --project python vie-pipeline images review <config-path>
+uv run --project python vie-pipeline images normalize <config-path> --source-id <issue-or-pdf-id> --inverted
+uv run --project python vie-pipeline images normalize <config-path> --image-id <event-store-image-key> --inverted
 ```
 
 ### Index OCR → SQLite
@@ -202,9 +205,9 @@ vie-pipeline images normalize <config-path> --image-id <event-store-image-key> -
 Streams OCR JSON blobs from GCS into a local SQLite FTS5 database. Resumable: interrupted runs pick up from the last committed blob.
 
 ```sh
-# Run from search/
+# Run from scala/search/
 mill cli.run index gcs \
-  --db ../data/index.db \
+  --db ../../data/index.db \
   --bucket vie-doc \
   --prefix <config-name>/ocr/
 ```
@@ -212,7 +215,7 @@ mill cli.run index gcs \
 ### Check status at any stage
 
 ```sh
-vie-pipeline status <config-path>
+uv run --project python vie-pipeline status <config-path>
 ```
 
 ### National Library of Vietnam / Veridian sources
@@ -224,20 +227,20 @@ normalization is registered in place, without a duplicate target object.
 
 ```sh
 # Discover full-page source assets into an inspectable event store
-vie-pipeline source discover sources/nlv-cuu-quoc.toml --max-items 10
+uv run --project python vie-pipeline source discover sources/nlv-cuu-quoc.toml --max-items 10
 
 # Fetch only discovered-but-not-yet-fetched originals.
-vie-pipeline source fetch sources/nlv-cuu-quoc.toml --max-items 10
+uv run --project python vie-pipeline source fetch sources/nlv-cuu-quoc.toml --max-items 10
 
 # Inspect and register native images for presentation and OCR.
-vie-pipeline images normalize sources/nlv-cuu-quoc.toml
+uv run --project python vie-pipeline images normalize sources/nlv-cuu-quoc.toml
 
 # Submit quickly, then check later. Neither command waits for long OCR work.
-vie-pipeline ocr submit-jobs sources/nlv-cuu-quoc.toml
-vie-pipeline ocr check-status sources/nlv-cuu-quoc.toml
+uv run --project python vie-pipeline ocr submit-jobs sources/nlv-cuu-quoc.toml
+uv run --project python vie-pipeline ocr check-status sources/nlv-cuu-quoc.toml
 
 # Inspect projected lifecycle and image-review state.
-vie-pipeline status sources/nlv-cuu-quoc.toml
+uv run --project python vie-pipeline status sources/nlv-cuu-quoc.toml
 ```
 
 The source config must provide `type = "veridian"`, `catalogue_url`,
@@ -253,7 +256,7 @@ retain a conservative request delay before widening a run.
 Before normalizing a PDF collection, inspect image derivation variants:
 
 ```sh
-vie-pipeline images calibrate <config-path> --pdf <path/to/sample.pdf>
+uv run --project python vie-pipeline images calibrate <config-path> --pdf <path/to/sample.pdf>
 ```
 
 Outputs 5 image variants to `calibrate/<config-name>/<stem>/`:
@@ -272,12 +275,12 @@ Also prints heuristic suggestions for PDF rendering options (detected text layer
 
 ## Search & Browse
 
-All commands run from `search/`.
+All commands run from `scala/search/`.
 
 ### Interactive search (REPL)
 
 ```sh
-mill cli.run search --db ../data/index.db
+mill cli.run search --db ../../data/index.db
 ```
 
 ```
@@ -296,25 +299,25 @@ Queries accept full Vietnamese or diacritic-stripped form. Trigram tokenizer mat
 ### One-shot search (for scripts / agents)
 
 ```sh
-mill cli.run search --db ../data/index.db [--pub <id>] [--limit N] [--offset N] [--json] <query>
+mill cli.run search --db ../../data/index.db [--pub <id>] [--limit N] [--offset N] [--json] <query>
 ```
 
 ```sh
 # JSON output for agent consumption
-mill cli.run search --db ../data/index.db --json "hội nghị"
+mill cli.run search --db ../../data/index.db --json "hội nghị"
 # → [{"imageUri":"gs://...","snippet":"...","publicationId":"thanh-nghi"}, ...]
 ```
 
 ### Retrieve full page text
 
 ```sh
-mill cli.run get --db ../data/index.db --uri <image_uri> [--json]
+mill cli.run get --db ../../data/index.db --uri <image_uri> [--json]
 ```
 
 ### Retrieve surrounding pages (context window)
 
 ```sh
-mill cli.run context --db ../data/index.db --uri <image_uri> --window 2 [--json]
+mill cli.run context --db ../../data/index.db --uri <image_uri> --window 2 [--json]
 ```
 
 Returns up to `2×window + 1` pages centred on the given URI, in page order.
@@ -426,7 +429,7 @@ Typical agent flow:
 Run the fat jar for a self-contained binary (no Mill required):
 
 ```sh
-# from search/
+# from scala/search/
 mill cli.assembly
-java -jar out/cli/assembly.dest/out.jar search --db ../data/index.db --json "hội nghị"
+java -jar out/cli/assembly.dest/out.jar search --db ../../data/index.db --json "hội nghị"
 ```
