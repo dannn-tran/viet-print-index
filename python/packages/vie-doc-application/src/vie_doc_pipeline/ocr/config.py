@@ -5,6 +5,9 @@ from dataclasses import dataclass
 from vie_doc_pipeline.common.models import TargetStorage
 
 
+DEFAULT_OCR_INPUT_BATCH_SIZE = 100
+
+
 @dataclass(frozen=True)
 class OcrConfig:
     language_hints: tuple[str, ...] = ()

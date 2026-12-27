@@ -1,0 +1,31 @@
+"""Application-owned ports for OCR infrastructure."""
+
+from collections.abc import Mapping, Sequence
+from typing import Protocol
+
+
+class OcrBatchSubmissionResult(Protocol):
+    """Remote operation identity returned after submitting an OCR batch."""
+
+    @property
+    def operation_name(self) -> str: ...
+
+
+class OcrBatchSubmitter(Protocol):
+    """Capability for submitting OCR batches and returning their identity."""
+
+    def submit(
+        self,
+        image_uris: Sequence[str],
+        *,
+        output_prefix: str,
+        language_hints: Sequence[str],
+    ) -> OcrBatchSubmissionResult: ...
+
+
+class OcrOutputReader(Protocol):
+    """Capability for finding output objects for a set of GCS prefixes."""
+
+    def list_outputs(
+        self, project_id: str, output_prefixes: Sequence[str]
+    ) -> Mapping[str, Sequence[str]]: ...

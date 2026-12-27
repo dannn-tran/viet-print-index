@@ -8,9 +8,10 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "gc-vision-adapter",
-    "vie-doc-pipeline",
+    "vie-doc-application",
+    "vie-doc-cli",
     "vpi-contracts",
+    "vpi-ocr",
 ]
 
 [[package]]
@@ -205,21 +206,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/41/52/a8908dcb1a389a459a29008c29966c1d552588d4ae6d43f3a1a4512e0ebe/cryptography-46.0.7-cp38-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:a1529d614f44b863a7b480c6d000fe93b59acee9c82ffa027cfadc77521a9f5e", size = 4664256, upload-time = "2026-04-08T01:57:33.144Z" },
     { url = "https://files.pythonhosted.org/packages/4b/fa/f0ab06238e899cc3fb332623f337a7364f36f4bb3f2534c2bb95a35b132c/cryptography-46.0.7-cp38-abi3-win32.whl", hash = "sha256:f247c8c1a1fb45e12586afbb436ef21ff1e80670b2861a90353d9b025583d246", size = 3013001, upload-time = "2026-04-08T01:57:34.933Z" },
     { url = "https://files.pythonhosted.org/packages/d2/f1/00ce3bde3ca542d1acd8f8cfa38e446840945aa6363f9b74746394b14127/cryptography-46.0.7-cp38-abi3-win_amd64.whl", hash = "sha256:506c4ff91eff4f82bdac7633318a526b1d1309fc07ca76a3ad182cb5b686d6d3", size = 3472985, upload-time = "2026-04-08T01:57:36.714Z" },
-]
-
-[[package]]
-name = "gc-vision-adapter"
-version = "0.1.0"
-source = { editable = "packages/gc-vision-adapter" }
-dependencies = [
-    { name = "google-cloud-storage" },
-    { name = "google-cloud-vision" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "google-cloud-storage", specifier = ">=3.10.1" },
-    { name = "google-cloud-vision", specifier = ">=3.13.0" },
 ]
 
 [[package]]
@@ -598,15 +584,35 @@ wheels = [
 ]
 
 [[package]]
-name = "vie-doc-pipeline"
+name = "vie-doc-application"
+version = "0.1.0"
+source = { editable = "packages/vie-doc-application" }
+dependencies = [
+    { name = "google-api-core" },
+    { name = "google-cloud-storage" },
+    { name = "pymupdf" },
+    { name = "urllib3" },
+    { name = "vpi-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "google-api-core", specifier = ">=2.30.2" },
+    { name = "google-cloud-storage", specifier = ">=3.10.1" },
+    { name = "pymupdf", specifier = ">=1.25" },
+    { name = "urllib3", specifier = ">=2.0" },
+    { name = "vpi-contracts", editable = "packages/vpi-contracts" },
+]
+
+[[package]]
+name = "vie-doc-cli"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "gc-vision-adapter" },
-    { name = "pymupdf" },
     { name = "typer" },
-    { name = "urllib3" },
+    { name = "vie-doc-application" },
     { name = "vpi-contracts" },
+    { name = "vpi-ocr" },
 ]
 
 [package.dev-dependencies]
@@ -616,11 +622,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gc-vision-adapter", editable = "packages/gc-vision-adapter" },
-    { name = "pymupdf", specifier = ">=1.25" },
     { name = "typer" },
-    { name = "urllib3", specifier = ">=2.0" },
+    { name = "vie-doc-application", editable = "packages/vie-doc-application" },
     { name = "vpi-contracts", editable = "packages/vpi-contracts" },
+    { name = "vpi-ocr", editable = "packages/vpi-ocr" },
 ]
 
 [package.metadata.requires-dev]
@@ -630,3 +635,14 @@ dev = [{ name = "ruff", specifier = ">=0.12" }]
 name = "vpi-contracts"
 version = "0.1.0"
 source = { editable = "packages/vpi-contracts" }
+
+[[package]]
+name = "vpi-ocr"
+version = "0.1.0"
+source = { editable = "packages/vpi-ocr" }
+dependencies = [
+    { name = "google-cloud-vision" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "google-cloud-vision", specifier = ">=3.13.0" }]

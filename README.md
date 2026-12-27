@@ -27,17 +27,13 @@ Full-text search and browse over historical Vietnamese periodicals, powered by G
 Two toolchains, one contract. The configured target is the durable store and the
 handoff point between them; production runs normally use GCS.
 
-The Python package keeps the domain boundaries visible: `common/` owns
-cross-domain configuration, asset, storage, and logging capabilities; `http.py`
-owns generic HTTP transport, pacing, retry, and client lifetime;
-`sources/` owns source discovery, source fetching, provider contracts, and
-HTTP/catalogue adapters; `images/` owns image normalization, PDF/image
-transformations, and calibration; `ocr/` owns OCR submission and status checks;
-`ledger/` contains the append-only event-store implementation and event
-contracts; and `state.py` owns the application state that replays those events
-into workflow decisions. Each source command owns one lazy HTTP-client
-factory for its run; providers and services receive the shared client
-capability without managing its lifetime.
+The Python workspace separates the `vie-doc-cli` host from the
+`vie-doc-application` project. OCR is a separate `vpi-ocr` capability package:
+its free functions submit Vision batches and retrieve operation status, while
+the calling workflow owns clients, durable state, and polling cadence. Vision
+writes raw JSON to the selected GCS prefix. Moving those files to a local or
+external drive is a separate workflow step, currently intended to use
+`gcloud storage rsync`.
 
 | Toolchain | Responsibilities |
 |-----------|-----------------|

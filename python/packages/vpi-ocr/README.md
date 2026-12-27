@@ -1,0 +1,44 @@
+# vpi-ocr
+
+`vpi-ocr` submits image batches to Google Cloud Vision and retrieves the
+current status of Vision long-running operations. Vision writes its raw JSON
+responses to the GCS prefix provided at submission. The package does not
+download, parse, or synchronize those files.
+
+## Operations
+
+| Operation | Input | Result |
+|---|---|---|
+| `submit_batch` | Image GCS URIs, one GCS output prefix, optional language hints | `OcrBatchSubmission` containing the Vision operation name after acceptance. |
+| `get_operation_status` | A previously saved Vision operation name | `OperationPending`, `OperationCompleted`, or `OperationFailed`. |
+
+Each function receives the Vision SDK client it needs. The caller owns client
+construction and lifetime, the operation name and output prefix, polling
+cadence, durable workflow state, and retry policy.
+
+```python
+from vpi_ocr import OperationCompleted, get_operation_status, submit_batch
+
+submission = submit_batch(
+    vision_client,
+    image_uris,
+    gcs_output_prefix="gs://ocr-results/run-123/batch-0/",
+    language_hints=("vi",),
+)
+status = get_operation_status(vision_client, submission.operation_name)
+if isinstance(status, OperationCompleted):
+    # The workflow can now run its separate GCS-to-disk transfer step.
+    ...
+```
+
+One submit call is one batch. Vision may write multiple raw JSON objects under
+the batch output prefix. The output prefix is not a local download destination.
+To copy or synchronize the completed batch to a local or external drive, the
+workflow can run a separate transfer step, for example with `gcloud storage
+rsync`, using the destination chosen by the user. This keeps local paths and
+file-transfer tooling out of the OCR package.
+
+`OperationStatus` is the union of `OperationPending`, `OperationCompleted`, and
+`OperationFailed`. A failed operation includes the provider error code and
+message. `get_operation_status()` checks once; it does not poll or wait for
+completion.

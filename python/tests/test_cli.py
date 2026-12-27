@@ -1,7 +1,7 @@
 from pathlib import Path
 import unittest
 
-from vie_doc_pipeline.cli import _resolve_state_path
+from vie_doc_cli.cli import _resolve_state_path
 
 
 class CliPathTest(unittest.TestCase):

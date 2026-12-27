@@ -1,9 +1,8 @@
 [project]
-name = "gc-vision-adapter"
+name = "vpi-ocr"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "google-cloud-storage>=3.10.1",
     "google-cloud-vision>=3.13.0",
 ]
 

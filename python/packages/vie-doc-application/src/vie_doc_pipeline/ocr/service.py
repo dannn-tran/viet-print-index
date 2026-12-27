@@ -1,23 +1,23 @@
 """Submit and check asynchronous OCR jobs for image assets."""
 
-from collections.abc import Generator
-from itertools import batched, islice
-from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import batched, islice
 from uuid import uuid4
 
-from google.cloud import storage
-
-from gc_vision_adapter.ocr.run import RunBatchOcrCommand, submit_ocr_batches
+from vie_doc_pipeline.common.models import GcsTarget
 from vie_doc_pipeline.ledger.events import (
     ocr_job_submitted,
     ocr_output_available,
     ocr_submission_started,
 )
+from vie_doc_pipeline.ocr.config import (
+    DEFAULT_OCR_INPUT_BATCH_SIZE,
+    OcrStatusSettings,
+    OcrSubmissionSettings,
+)
+from vie_doc_pipeline.ocr.ports import OcrBatchSubmitter, OcrOutputReader
 from vie_doc_pipeline.state import PipelineState
 from vpi_contracts.assets import ImageAsset
-from vie_doc_pipeline.common.models import GcsTarget
-from vie_doc_pipeline.ocr.config import OcrStatusSettings, OcrSubmissionSettings
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,7 @@ class OcrJobSubmissionService:
 
     state: PipelineState
     settings: OcrSubmissionSettings
+    submitter: OcrBatchSubmitter
 
     def execute(self, max_items: int | None = None) -> OcrSubmissionSummary:
         target = _require_gcs_target(self.settings.target)
@@ -70,20 +71,13 @@ class OcrJobSubmissionService:
         if not assets:
             return OcrSubmissionSummary()
 
-        command = RunBatchOcrCommand(
-            input_bucket=target.bucket,
-            input_file_prefix=target.images_prefix,
-            output_bucket=target.bucket,
-            output_prefix=target.ocr_output_prefix,
-            language_hints=self.settings.ocr.language_hints,
-        )
         uri_to_asset = {
             f"gs://{target.bucket}/{asset.target_path}": asset for asset in assets
         }
         asset_by_uri = uri_to_asset
-        for chunk in batched(tuple(asset_by_uri), command.input_batch_size):
+        for chunk in batched(tuple(asset_by_uri), DEFAULT_OCR_INPUT_BATCH_SIZE):
             submission_id = uuid4().hex
-            output_prefix = f"gs://{target.bucket}/{command.output_prefix}/jobs/{submission_id}/batch_0/"
+            output_prefix = f"gs://{target.bucket}/{target.ocr_output_prefix}/jobs/{submission_id}/batch_0/"
             asset_keys = [asset_by_uri[uri].key for uri in chunk]
             for event in ocr_submission_started(
                 asset_keys,
@@ -91,19 +85,17 @@ class OcrJobSubmissionService:
                 output_prefix=output_prefix,
             ):
                 self.state.record(event)
-            jobs = submit_ocr_batches(
-                target.project,
-                command,
+            submission = self.submitter.submit(
                 chunk,
-                submission_ids=(submission_id,),
+                output_prefix=output_prefix,
+                language_hints=self.settings.ocr.language_hints,
             )
-            for job in jobs:
-                for event in ocr_job_submitted(
-                    [asset_by_uri[uri].key for uri in job.input_uris],
-                    operation_name=job.operation_name,
-                    output_prefix=job.output_prefix,
-                ):
-                    self.state.record(event)
+            for event in ocr_job_submitted(
+                asset_keys,
+                operation_name=submission.operation_name,
+                output_prefix=output_prefix,
+            ):
+                self.state.record(event)
         return OcrSubmissionSummary(submitted=len(assets))
 
 
@@ -113,21 +105,12 @@ class OcrStatusService:
 
     state: PipelineState
     settings: OcrStatusSettings
+    output_reader: OcrOutputReader
 
     def execute(self) -> OcrStatusSummary:
         """Check for OCR results in GCS and return completed and pending image counts."""
         target = _require_gcs_target(self.settings.target)
-        with _open_ocr_status_session(self.state, target) as session:
-            return session.check()
-
-
-@dataclass
-class _OcrStatusSession:
-    state: PipelineState
-    client: storage.Client
-
-    def check(self) -> OcrStatusSummary:
-        by_job: dict[tuple[str, str], list[str]] = {}
+        by_output_prefix: dict[str, list[str]] = {}
         for state in self.state.asset_states():
             identifier = state.operation_name or state.submission_id
             if (
@@ -136,45 +119,26 @@ class _OcrStatusSession:
                 and state.output_prefix
                 and state.asset is not None
             ):
-                by_job.setdefault((identifier, state.output_prefix), []).append(
+                by_output_prefix.setdefault(state.output_prefix, []).append(
                     state.asset.key
                 )
+        if not by_output_prefix:
+            return OcrStatusSummary()
+        outputs_by_prefix = self.output_reader.list_outputs(
+            target.project, tuple(by_output_prefix)
+        )
         completed = pending = 0
-        for (_, output_prefix), asset_keys in by_job.items():
-            output_uris = self._output_uris(output_prefix)
+        for output_prefix, asset_keys in by_output_prefix.items():
+            output_uris = outputs_by_prefix.get(output_prefix, ())
             if output_uris:
-                for event in ocr_output_available(asset_keys, output_uris=output_uris):
+                for event in ocr_output_available(
+                    asset_keys, output_uris=list(output_uris)
+                ):
                     self.state.record(event)
                 completed += len(asset_keys)
             else:
                 pending += len(asset_keys)
         return OcrStatusSummary(completed, pending)
-
-    def _output_uris(self, output_prefix: str) -> list[str]:
-        bucket_name, object_prefix = _parse_gs_uri(output_prefix)
-        return [
-            f"gs://{bucket_name}/{blob.name}"
-            for blob in self.client.list_blobs(bucket_name, prefix=object_prefix)
-        ]
-
-
-@contextmanager
-def _open_ocr_status_session(
-    state: PipelineState,
-    target: GcsTarget,
-) -> Generator[_OcrStatusSession, None, None]:
-    client = storage.Client(project=target.project)
-    try:
-        yield _OcrStatusSession(state, client)
-    finally:
-        client.close()
-
-
-def _parse_gs_uri(uri: str) -> tuple[str, str]:
-    if not uri.startswith("gs://"):
-        raise ValueError(f"Expected GCS URI, got {uri!r}")
-    bucket, _, prefix = uri[5:].partition("/")
-    return bucket, prefix
 
 
 def _require_gcs_target(target: object) -> GcsTarget:

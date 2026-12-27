@@ -2,7 +2,7 @@ import unittest
 
 from google.api_core import exceptions as google_exceptions
 import typer
-from vie_doc_pipeline.cli import _normalization_selection
+from vie_doc_cli.cli import _normalization_selection
 from vpi_contracts.assets import PdfAsset
 from vie_doc_pipeline.ledger.events import failed, source_fetched
 from vie_doc_pipeline.http import HttpStatusError, TransientHttpError

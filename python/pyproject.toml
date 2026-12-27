@@ -1,13 +1,12 @@
 [project]
-name = "vie-doc-pipeline"
+name = "vie-doc-cli"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "typer",
-    "gc-vision-adapter",
+    "vpi-ocr",
+    "vie-doc-application",
     "vpi-contracts",
-    "pymupdf>=1.25",
-    "urllib3>=2.0",
 ]
 
 [dependency-groups]
@@ -19,13 +18,15 @@ dev = [
 package = true
 
 [tool.uv.sources]
-gc-vision-adapter = { workspace = true }
+vpi-ocr = { workspace = true }
+vie-doc-application = { workspace = true }
 vpi-contracts = { workspace = true }
 
 [tool.uv.workspace]
 members = [
-    "packages/gc-vision-adapter",
+    "packages/vie-doc-application",
     "packages/vpi-contracts",
+    "packages/vpi-ocr",
 ]
 
 [tool.ruff.lint]
@@ -35,4 +36,4 @@ select = ["C901"]
 max-complexity = 10
 
 [project.scripts]
-vie-pipeline = "vie_doc_pipeline.cli:app"
+vie-pipeline = "vie_doc_cli.cli:app"

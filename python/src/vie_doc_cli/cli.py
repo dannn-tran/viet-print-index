@@ -5,8 +5,10 @@ from pathlib import Path
 from typing import Annotated, Optional
 
 import typer
+from vpi_ocr import GcsOcrOutputReader, open_vision_ocr_batch_submitter
 
 from vie_doc_pipeline.common.logging import configure_logging
+from vie_doc_pipeline.common.models import GcsTarget
 from vie_doc_pipeline.ledger.events import image_inverted, source_inverted
 from vie_doc_pipeline.state import PipelineState
 from vpi_contracts.assets import ImageAsset
@@ -35,8 +37,12 @@ app.add_typer(images_app, name="images")
 app.add_typer(ocr_app, name="ocr")
 
 _ConfigPath = Annotated[Path, typer.Argument(help="Pipeline TOML configuration path")]
-_MaxItems = Annotated[Optional[int], typer.Option("--max-items", help="Process at most N items")]
-_StatePath = Annotated[Optional[Path], typer.Option("--state-path", help="Event-store state path")]
+_MaxItems = Annotated[
+    Optional[int], typer.Option("--max-items", help="Process at most N items")
+]
+_StatePath = Annotated[
+    Optional[Path], typer.Option("--state-path", help="Event-store state path")
+]
 
 
 def _resolve_state_path(config_path: Path, state_path: Path | None) -> Path:
@@ -80,7 +86,9 @@ def source_discover(
     config = state.configuration
     with HttpClientFactory(config.http_requests) as http_client_factory:
         provider_factory = SourceItemProviderFactory(config.source, http_client_factory)
-        assets = SourceAssetDiscoveryService(state, config.source_discovery, provider_factory).execute(max_items=max_items)
+        assets = SourceAssetDiscoveryService(
+            state, config.source_discovery, provider_factory
+        ).execute(max_items=max_items)
     print(f"Discovered  : {len(assets)}")
     print(f"State file  : {state_path}")
 
@@ -110,9 +118,16 @@ def images_normalize(
     config_path: _ConfigPath,
     max_items: _MaxItems = None,
     state_path: _StatePath = None,
-    source_id: Annotated[Optional[str], typer.Option(help="Issue or PDF identifier to normalize")] = None,
-    image_id: Annotated[Optional[str], typer.Option(help="Event-store image asset key to normalize")] = None,
-    inverted: Annotated[bool, typer.Option(help="Invert this source or image before OCR and presentation")] = False,
+    source_id: Annotated[
+        Optional[str], typer.Option(help="Issue or PDF identifier to normalize")
+    ] = None,
+    image_id: Annotated[
+        Optional[str], typer.Option(help="Event-store image asset key to normalize")
+    ] = None,
+    inverted: Annotated[
+        bool,
+        typer.Option(help="Invert this source or image before OCR and presentation"),
+    ] = False,
 ) -> None:
     """Create or designate durable presentation and OCR image assets."""
     state, state_path = _open_run(config_path, state_path)
@@ -124,8 +139,12 @@ def images_normalize(
             case ImageNormalizationCandidates():
                 state.record(image_inverted(selection.image_key))
             case AllNormalizationCandidates():
-                raise typer.BadParameter("--inverted requires --source-id or --image-id")
-    summary = ImageNormalizationService(state, state.configuration.image_normalization).execute(
+                raise typer.BadParameter(
+                    "--inverted requires --source-id or --image-id"
+                )
+    summary = ImageNormalizationService(
+        state, state.configuration.image_normalization
+    ).execute(
         max_items=max_items,
         selection=selection,
     )
@@ -135,7 +154,9 @@ def images_normalize(
     print(f"State file  : {state_path}")
 
 
-def _normalization_selection(source_id: str | None, image_id: str | None) -> NormalizationSelection:
+def _normalization_selection(
+    source_id: str | None, image_id: str | None
+) -> NormalizationSelection:
     if source_id and image_id:
         raise typer.BadParameter("Specify at most one of --source-id or --image-id")
     if source_id:
@@ -152,7 +173,11 @@ def images_review(
 ) -> None:
     """List normalized images that were retained unchanged for manual review."""
     state, state_path = _open_run(config_path, state_path)
-    flagged = [(item.asset.key, item) for item in state.asset_states() if item.asset and item.asset.needs_review]
+    flagged = [
+        (item.asset.key, item)
+        for item in state.asset_states()
+        if item.asset and item.asset.needs_review
+    ]
     if not flagged:
         print("No images need review.")
         return
@@ -171,10 +196,16 @@ def images_calibrate(
     out_dir: Annotated[Optional[Path], typer.Option(help="Output directory")] = None,
 ) -> None:
     """Inspect PDF-to-image variants for a representative source asset."""
-    summary = run_image_calibration(load_config(config_path).image_calibration, pdf, out_dir)
+    summary = run_image_calibration(
+        load_config(config_path).image_calibration, pdf, out_dir
+    )
     for variant in summary.variants:
         print(f"  {variant.name}: {variant.image_count} images → {variant.output_dir}")
-    print("\nHeuristic suggestions for [explode] in your TOML:" if summary.hints else "\nNo heuristic hints. Try render variants.")
+    print(
+        "\nHeuristic suggestions for [explode] in your TOML:"
+        if summary.hints
+        else "\nNo heuristic hints. Try render variants."
+    )
     for hint in summary.hints:
         print(f"  {hint}")
 
@@ -187,7 +218,15 @@ def ocr_submit_jobs(
 ) -> None:
     """Submit OCR jobs for normalized image assets without waiting."""
     state, state_path = _open_run(config_path, state_path)
-    summary = OcrJobSubmissionService(state, state.configuration.ocr_submission).execute(max_items=max_items)
+    target = state.configuration.ocr_submission.target
+    if not isinstance(target, GcsTarget):
+        raise ValueError("OCR requires target.type = 'gcs'")
+    with open_vision_ocr_batch_submitter(target.project) as submitter:
+        summary = OcrJobSubmissionService(
+            state,
+            state.configuration.ocr_submission,
+            submitter,
+        ).execute(max_items=max_items)
     print(f"Submitted   : {summary.submitted} images")
     print(f"State file  : {state_path}")
 
@@ -199,7 +238,9 @@ def ocr_check_status(
 ) -> None:
     """Report whether submitted OCR jobs have result files in GCS."""
     state, state_path = _open_run(config_path, state_path)
-    summary = OcrStatusService(state, state.configuration.ocr_status).execute()
+    summary = OcrStatusService(
+        state, state.configuration.ocr_status, GcsOcrOutputReader()
+    ).execute()
     print(f"Completed   : {summary.completed} images")
     print(f"Pending     : {summary.pending} images")
     print(f"State file  : {state_path}")

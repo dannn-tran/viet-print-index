@@ -78,7 +78,11 @@ def load_config(config_path: str | Path) -> PipelineConfig:
     path = Path(config_path)
     if not path.exists():
         raise FileNotFoundError(f"No config found at {path}")
-    raw_toml = path.read_bytes().decode("utf-8")
+    return load_config_text(path.read_bytes().decode("utf-8"))
+
+
+def load_config_text(raw_toml: str) -> PipelineConfig:
+    """Parse a TOML snapshot supplied by a workflow run or another caller."""
     raw = tomllib.loads(raw_toml)
 
     config = PipelineConfig(
