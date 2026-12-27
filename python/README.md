@@ -1,42 +1,47 @@
-# Python ingestion pipeline
+# Python workspace
 
-Install the package and its workspace dependencies from the repository root:
+This directory is the Python side of the repository's multi-language
+workspace. It is being reshaped around independently usable capabilities and
+reusable workflow composition, rather than around preserving every existing
+CLI command.
 
-```sh
-uv sync --project python
+## Intended use
+
+- Capability packages own focused operations and the dependencies needed to
+  perform them.
+- A workflow layer will compose those operations into reusable task templates
+  and own run state, sequencing, resume behavior, and policy such as polling.
+- User-facing entry points should expose useful workflows. The set of CLI
+  commands is not settled and should be designed from those workflows rather
+  than copied from the current command tree.
+- A task should work on explicit inputs where practical. Downloading, preparing
+  files, OCR submission/status, and synchronizing raw outputs are separate
+  operations that a workflow may compose.
+
+## Current focus
+
+```text
+python/
+  pyproject.toml
+  uv.lock
+  packages/vpi-ocr/               # Vision batch submission and status capability
 ```
 
-Run commands from the repository root through `uv`:
-
-For example:
-
-```sh
-uv run --project python vie-pipeline source discover sources/nlv-cuu-quoc.toml --max-items 10
-uv run --project python vie-pipeline source fetch sources/nlv-cuu-quoc.toml --max-items 10
-uv run --project python vie-pipeline images normalize sources/nlv-cuu-quoc.toml
-uv run --project python vie-pipeline ocr submit-jobs sources/nlv-cuu-quoc.toml
-uv run --project python vie-pipeline ocr check-status sources/nlv-cuu-quoc.toml
-```
-
-The complete architecture, configuration format, staged workflow, restart
-semantics, and examples are documented in the repository [README](../README.md).
-
-## Workspace projects
-
-The `uv` workspace has a CLI host at `python/`, application services in
-`packages/vie-doc-application`, shared records in `packages/vpi-contracts`,
-and the independent OCR capability in `packages/vpi-ocr`. Each project declares
-its own direct dependencies; `uv.lock` resolves workspace versions together.
+The Python workspace uses `uv` with one shared lockfile. The full set of
+project boundaries and dependency relationships is still being redesigned;
+the rest of the current code layout should not be read as a settled target.
 
 `vpi-ocr` currently exposes `submit_batch()` and `get_operation_status()` as
 free functions that receive a caller-owned Vision client. Vision writes raw
-JSON to the supplied GCS prefix. Downloading or synchronizing that output to a
-local or external drive is a separate workflow task, currently intended to use
-`gcloud storage rsync`.
+JSON to the supplied GCS prefix. Moving that output to a local or external
+drive is a separate workflow task; the current preference is to use
+`gcloud storage rsync` rather than implement another downloader in Python.
 
-Run the OCR package tests from the workspace root:
+## Development checks
+
+Run the focused OCR package checks from this directory:
 
 ```sh
-cd python
+uv run ruff check packages/vpi-ocr/src/vpi_ocr packages/vpi-ocr/tests
 uv run --package vpi-ocr python -m unittest discover -s packages/vpi-ocr/tests -v
 ```

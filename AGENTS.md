@@ -162,6 +162,10 @@ rules, not requirements to maximize abstraction.
 
 - Document public semantics that are easy to misplace: ordering, limits,
   deduplication, pagination, retries, resource ownership, and idempotency.
+- Name Python test methods in snake_case and keep the standard `test_` prefix.
+  For scenario/outcome names, use
+  `test_when_<scenario>__then_<outcome>`; the test class should identify the
+  system under test so each method does not repeat the function name.
 - Add a regression test whenever a boundary changes. Test the contract rather
   than private implementation details: variant dispatch, resource creation and
   cleanup, malformed input, retry classification, restart behaviour, and
@@ -176,6 +180,9 @@ rules, not requirements to maximize abstraction.
 - Before editing, inspect neighbouring code and established conventions. Do
   not introduce a second naming, error, iteration, or dependency style without
   a deliberate migration plan.
+- During an architectural redesign, treat existing module layouts and CLI
+  commands as current implementation details until their target responsibilities
+  and user-facing workflows have been agreed.
 - Refactor coherently: update callers, tests, documentation, and terminology
   in the same change. Remove superseded compatibility code unless it is a
   documented public requirement.

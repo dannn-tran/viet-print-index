@@ -27,13 +27,13 @@ Full-text search and browse over historical Vietnamese periodicals, powered by G
 Two toolchains, one contract. The configured target is the durable store and the
 handoff point between them; production runs normally use GCS.
 
-The Python workspace separates the `vie-doc-cli` host from the
-`vie-doc-application` project. OCR is a separate `vpi-ocr` capability package:
-its free functions submit Vision batches and retrieve operation status, while
-the calling workflow owns clients, durable state, and polling cadence. Vision
-writes raw JSON to the selected GCS prefix. Moving those files to a local or
-external drive is a separate workflow step, currently intended to use
-`gcloud storage rsync`.
+The Python workspace is being redesigned around focused capabilities and
+composable workflows; its final project boundaries and command surface are not
+settled. The current `vpi-ocr` package provides free functions to submit Vision
+batches and retrieve operation status. The calling workflow owns clients,
+durable state, and polling cadence. Vision writes raw JSON to the selected GCS
+prefix. Moving those files to a local or external drive is a separate workflow
+step, currently intended to use `gcloud storage rsync`.
 
 | Toolchain | Responsibilities |
 |-----------|-----------------|
