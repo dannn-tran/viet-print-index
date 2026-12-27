@@ -11,13 +11,17 @@ from support import sample_pipeline_config
 
 
 class EventStoreTest(unittest.TestCase):
-    def test_replay_streams_events_and_record_updates_store_and_projection(self) -> None:
+    def test_replay_streams_events_and_record_updates_store_and_projection(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.jsonl"
             config = sample_pipeline_config()
             PipelineState.open(path, config)
             store = EventStore.open(path)
-            asset = ImageAsset("pub", "issue", "001", "https://example.test/1.jpg", "pub/images/1.jpg")
+            asset = ImageAsset(
+                "pub", "issue", "001", "https://example.test/1.jpg", "pub/images/1.jpg"
+            )
             store.append(source_discovered(asset))
 
             state = PipelineState.open(path, config)
@@ -29,13 +33,21 @@ class EventStoreTest(unittest.TestCase):
             projected = state.asset_state(asset.key)
             self.assertIsNotNone(projected)
             self.assertEqual(projected.event if projected else None, "image_normalized")
-            self.assertEqual(len(list(store.iter_events())), 3)
+            self.assertEqual(len(list(store.iter_events())), 2)
 
     def test_concurrent_appends_remain_parseable(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             store = EventStore.open(Path(directory) / "state.jsonl")
             events = [
-                source_discovered(ImageAsset("pub", "issue", str(index), f"https://example.test/{index}.jpg", f"pub/{index}.jpg"))
+                source_discovered(
+                    ImageAsset(
+                        "pub",
+                        "issue",
+                        str(index),
+                        f"https://example.test/{index}.jpg",
+                        f"pub/{index}.jpg",
+                    )
+                )
                 for index in range(40)
             ]
             with ThreadPoolExecutor(max_workers=8) as executor:
@@ -49,7 +61,9 @@ class EventStoreTest(unittest.TestCase):
             config = sample_pipeline_config()
             PipelineState.open(path, config)
             store = EventStore.open(path)
-            asset = ImageAsset("pub", "issue", "001", "https://example.test/1.jpg", "pub/1.jpg")
+            asset = ImageAsset(
+                "pub", "issue", "001", "https://example.test/1.jpg", "pub/1.jpg"
+            )
             store.append(source_discovered(asset))
             with path.open("ab") as handle:
                 handle.write(b'{"event":"source_discovered"')
@@ -59,7 +73,7 @@ class EventStoreTest(unittest.TestCase):
             projected = state.asset_state(asset.key)
             self.assertIsNotNone(projected)
             self.assertTrue(projected.asset if projected else None)
-            self.assertEqual(len(list(store.iter_events())), 2)
+            self.assertEqual(len(list(store.iter_events())), 1)
 
     def test_first_event_reads_only_the_initial_record(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

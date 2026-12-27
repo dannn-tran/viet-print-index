@@ -3,7 +3,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from vie_doc_pipeline.common.config import GcsTarget, LocalPdfSource, PipelineConfig, PublicationConfig
+from vie_doc_pipeline.common.config import (
+    GcsTarget,
+    LocalPdfSource,
+    PipelineConfig,
+    PublicationConfig,
+)
 from vie_doc_pipeline.images.config import ExplodeParams
 from vie_doc_pipeline.ocr.config import OcrConfig
 from vie_doc_pipeline.ledger.events import ocr_job_submitted, source_discovered
@@ -30,14 +35,24 @@ class OcrStateTest(unittest.TestCase):
             ocr=OcrConfig(),
             config_toml="ocr-status-test",
         )
-        asset = ImageAsset("pub", "issue", "001", "https://example.test/001.jpg", "pub/images/001.jpg")
+        asset = ImageAsset(
+            "pub", "issue", "001", "https://example.test/001.jpg", "pub/images/001.jpg"
+        )
         client = _FakeStorageClient()
         with TemporaryDirectory() as directory:
             path = Path(directory) / "state.jsonl"
             state = PipelineState.open(path, config)
             state.record(source_discovered(asset))
-            state.record(ocr_job_submitted([asset.key], job_id="job-1", output_prefix="gs://bucket/pub/ocr/job-1")[0])
-            with patch("vie_doc_pipeline.ocr.service.storage.Client", return_value=client):
+            state.record(
+                ocr_job_submitted(
+                    [asset.key],
+                    operation_name="projects/project/locations/us/operations/job-1",
+                    output_prefix="gs://bucket/pub/ocr/job-1",
+                )[0]
+            )
+            with patch(
+                "vie_doc_pipeline.ocr.service.storage.Client", return_value=client
+            ):
                 summary = OcrStatusService(state, config.ocr_status).execute()
 
         self.assertEqual((summary.completed, summary.pending), (0, 1))

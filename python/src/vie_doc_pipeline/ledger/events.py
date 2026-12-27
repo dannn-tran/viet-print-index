@@ -12,8 +12,16 @@ from vpi_contracts.assets import SourceAsset
 Asset = SourceAsset
 
 EventName = Literal[
-    "configuration_bound", "source_discovered", "source_fetched", "image_normalized",
-    "ocr_job_submitted", "ocr_output_available", "source_inverted", "image_inverted", "failed",
+    "configuration_bound",
+    "source_discovered",
+    "source_fetched",
+    "image_normalized",
+    "ocr_submission_started",
+    "ocr_job_submitted",
+    "ocr_output_available",
+    "source_inverted",
+    "image_inverted",
+    "failed",
 ]
 
 
@@ -22,15 +30,28 @@ class EventRecord:
     """An append-only transition in the asset lifecycle."""
 
     event: Literal[
-        "configuration_bound", "source_discovered", "source_fetched", "image_normalized",
-        "ocr_job_submitted", "ocr_output_available", "source_inverted", "image_inverted", "failed",
+        "configuration_bound",
+        "source_discovered",
+        "source_fetched",
+        "image_normalized",
+        "ocr_submission_started",
+        "ocr_job_submitted",
+        "ocr_output_available",
+        "source_inverted",
+        "image_inverted",
+        "failed",
     ]
     asset_key: str
     at: str
     data: dict[str, object]
 
     def to_dict(self) -> dict[str, object]:
-        return {"event": self.event, "asset_key": self.asset_key, "at": self.at, "data": self.data}
+        return {
+            "event": self.event,
+            "asset_key": self.asset_key,
+            "at": self.at,
+            "data": self.data,
+        }
 
     @classmethod
     def from_dict(cls, raw: object) -> "EventRecord":
@@ -42,15 +63,29 @@ class EventRecord:
         data = raw.get("data")
         if not isinstance(event, str) or event not in _EVENT_NAMES:
             raise ValueError(f"unknown event record {event!r}")
-        if not isinstance(asset_key, str) or not isinstance(at, str) or not isinstance(data, dict):
+        if (
+            not isinstance(asset_key, str)
+            or not isinstance(at, str)
+            or not isinstance(data, dict)
+        ):
             raise ValueError("event record has invalid fields")
         return cls(event=cast(EventName, event), asset_key=asset_key, at=at, data=data)
 
 
-_EVENT_NAMES: frozenset[EventName] = frozenset({
-    "configuration_bound", "source_discovered", "source_fetched", "image_normalized",
-    "ocr_job_submitted", "ocr_output_available", "source_inverted", "image_inverted", "failed",
-})
+_EVENT_NAMES: frozenset[EventName] = frozenset(
+    {
+        "configuration_bound",
+        "source_discovered",
+        "source_fetched",
+        "image_normalized",
+        "ocr_submission_started",
+        "ocr_job_submitted",
+        "ocr_output_available",
+        "source_inverted",
+        "image_inverted",
+        "failed",
+    }
+)
 
 
 def _utc_now() -> str:
@@ -70,19 +105,52 @@ def source_discovered(asset: Asset) -> EventRecord:
 
 
 def source_fetched(asset: Asset, *, checksum: str, size_bytes: int) -> EventRecord:
-    return _event("source_fetched", asset.key, {"checksum": checksum, "size_bytes": size_bytes})
+    return _event(
+        "source_fetched", asset.key, {"checksum": checksum, "size_bytes": size_bytes}
+    )
 
 
 def image_normalized(asset: Asset) -> EventRecord:
     return _event("image_normalized", asset.key, {"asset": asset.to_dict()})
 
 
-def ocr_job_submitted(asset_keys: Iterable[str], *, job_id: str, output_prefix: str) -> list[EventRecord]:
-    return [_event("ocr_job_submitted", key, {"job_id": job_id, "output_prefix": output_prefix}) for key in asset_keys]
+def ocr_job_submitted(
+    asset_keys: Iterable[str], *, operation_name: str, output_prefix: str
+) -> list[EventRecord]:
+    return [
+        _event(
+            "ocr_job_submitted",
+            key,
+            {"operation_name": operation_name, "output_prefix": output_prefix},
+        )
+        for key in asset_keys
+    ]
 
 
-def ocr_output_available(asset_keys: Iterable[str], *, output_uris: list[str]) -> list[EventRecord]:
-    return [_event("ocr_output_available", key, {"output_uris": output_uris}) for key in asset_keys]
+def ocr_submission_started(
+    asset_keys: Iterable[str],
+    *,
+    submission_id: str,
+    output_prefix: str,
+) -> list[EventRecord]:
+    """Persist the output identity before making the remote OCR request."""
+    return [
+        _event(
+            "ocr_submission_started",
+            key,
+            {"submission_id": submission_id, "output_prefix": output_prefix},
+        )
+        for key in asset_keys
+    ]
+
+
+def ocr_output_available(
+    asset_keys: Iterable[str], *, output_uris: list[str]
+) -> list[EventRecord]:
+    return [
+        _event("ocr_output_available", key, {"output_uris": output_uris})
+        for key in asset_keys
+    ]
 
 
 def failed(

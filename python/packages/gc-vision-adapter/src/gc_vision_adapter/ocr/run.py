@@ -49,7 +49,8 @@ class RunBatchOcrCommand:
 
 @dataclass(frozen=True)
 class SubmittedOcrBatch:
-    job_id: str
+    submission_id: str
+    operation_name: str
     input_uris: tuple[str, ...]
     output_prefix: str
 
@@ -59,20 +60,41 @@ def batch_ocr(project_id: str, cmd: RunBatchOcrCommand) -> None:
     try:
         image_uris = tuple(
             f"gs://{cmd.input_bucket}/{blob.name}"
-            for blob in storage_client.list_blobs(cmd.input_bucket, prefix=cmd.input_file_prefix)
-            if not cmd.input_file_extensions or blob.name.lower().endswith(cmd.input_file_extensions)
+            for blob in storage_client.list_blobs(
+                cmd.input_bucket, prefix=cmd.input_file_prefix
+            )
+            if not cmd.input_file_extensions
+            or blob.name.lower().endswith(cmd.input_file_extensions)
         )
     finally:
         storage_client.close()
 
-    vision_client = vision.ImageAnnotatorClient(client_options=ClientOptions(quota_project_id=project_id))
+    vision_client = vision.ImageAnnotatorClient(
+        client_options=ClientOptions(quota_project_id=project_id)
+    )
     try:
         output_uri = f"gs://{cmd.output_bucket}/{cmd.output_prefix}".rstrip("/")
         ocr_ops: list[tuple[int, operation.Operation]] = [
-            (i, _submit_ocr_batch(vision_client, i, chunk, output_uri, cmd.output_batch_size, cmd.language_hints))
-            for i, chunk in enumerate(itertools.batched(image_uris, cmd.input_batch_size))
+            (
+                i,
+                _submit_ocr_batch(
+                    vision_client,
+                    i,
+                    chunk,
+                    output_uri,
+                    cmd.output_batch_size,
+                    cmd.language_hints,
+                ),
+            )
+            for i, chunk in enumerate(
+                itertools.batched(image_uris, cmd.input_batch_size)
+            )
         ]
-        logger.info("All %s batches submitted (%s images total). Waiting...", len(ocr_ops), len(image_uris))
+        logger.info(
+            "All %s batches submitted (%s images total). Waiting...",
+            len(ocr_ops),
+            len(image_uris),
+        )
 
         failed_batches: list[int] = []
         for i, ocr_op in ocr_ops:
@@ -95,6 +117,8 @@ def submit_ocr_batches(
     project_id: str,
     cmd: RunBatchOcrCommand,
     image_uris: Sequence[str],
+    *,
+    submission_ids: Sequence[str] | None = None,
 ) -> list[SubmittedOcrBatch]:
     """Submit OCR operations without blocking for completion.
 
@@ -102,14 +126,23 @@ def submit_ocr_batches(
     completion later. A unique output directory prevents concurrent runs from
     overwriting or confusing each other's results.
     """
-    vision_client = vision.ImageAnnotatorClient(client_options=ClientOptions(quota_project_id=project_id))
+    chunks = list(itertools.batched(tuple(image_uris), cmd.input_batch_size))
+    if submission_ids is not None and len(submission_ids) != len(chunks):
+        raise ValueError("submission_ids must contain one id for each OCR batch")
+    vision_client = vision.ImageAnnotatorClient(
+        client_options=ClientOptions(quota_project_id=project_id)
+    )
     try:
         base_output_uri = f"gs://{cmd.output_bucket}/{cmd.output_prefix}".rstrip("/")
         submitted: list[SubmittedOcrBatch] = []
-        for batch_id, chunk in enumerate(itertools.batched(tuple(image_uris), cmd.input_batch_size)):
-            job_id = uuid.uuid4().hex
-            output_prefix = f"{base_output_uri}/jobs/{job_id}/batch_{batch_id}/"
-            _submit_ocr_batch(
+        for batch_id, chunk in enumerate(chunks):
+            submission_id = (
+                submission_ids[batch_id]
+                if submission_ids is not None
+                else uuid.uuid4().hex
+            )
+            output_prefix = f"{base_output_uri}/jobs/{submission_id}/batch_{batch_id}/"
+            operation_resource = _submit_ocr_batch(
                 vision_client,
                 batch_id,
                 chunk,
@@ -117,11 +150,20 @@ def submit_ocr_batches(
                 cmd.output_batch_size,
                 cmd.language_hints,
             )
-            logger.info("Submitted OCR job %s (%s images) → %s", job_id, len(chunk), output_prefix)
-            submitted.append(SubmittedOcrBatch(job_id, chunk, output_prefix))
+            operation_name = operation_resource.name
+            logger.info(
+                "Submitted OCR operation %s (%s images) → %s",
+                operation_name,
+                len(chunk),
+                output_prefix,
+            )
+            submitted.append(
+                SubmittedOcrBatch(submission_id, operation_name, chunk, output_prefix)
+            )
         return submitted
     finally:
         vision_client.close()
+
 
 def _submit_ocr_batch(
     vision_client: vision.ImageAnnotatorClient,
@@ -136,7 +178,9 @@ def _submit_ocr_batch(
         requests=[
             vision.AnnotateImageRequest(
                 image=vision.Image(source=vision.ImageSource(image_uri=uri)),
-                features=[vision.Feature(type=vision.Feature.Type.DOCUMENT_TEXT_DETECTION)],
+                features=[
+                    vision.Feature(type=vision.Feature.Type.DOCUMENT_TEXT_DETECTION)
+                ],
                 image_context=vision.ImageContext(language_hints=language_hints),
             )
             for uri in input_uris
@@ -147,6 +191,11 @@ def _submit_ocr_batch(
         ),
     )
 
-    logger.info("Submitted batch %s (%s images) → %s", batch_id, len(input_uris), batch_output_uri)
+    logger.info(
+        "Submitted batch %s (%s images) → %s",
+        batch_id,
+        len(input_uris),
+        batch_output_uri,
+    )
 
     return op
