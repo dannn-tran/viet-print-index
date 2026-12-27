@@ -16,7 +16,7 @@ from vie_doc_pipeline.images.pdf import explode_pdf_bytes
 from vie_doc_pipeline.ledger.events import failed, image_normalized
 from vie_doc_pipeline.state import InversionOverrides, PipelineState
 from vpi_contracts.assets import ImageAsset, PdfAsset, SourceAsset
-from vie_doc_pipeline.common.config import PipelineConfig
+from vie_doc_pipeline.common.config import ImageNormalizationSettings
 from vie_doc_pipeline.images.processing import check_inversion, invert_image
 from vie_doc_pipeline.common.storage import TargetStore, open_target_store
 
@@ -57,6 +57,7 @@ class _NormalizationContext:
     state: PipelineState
     store: TargetStore
     overrides: InversionOverrides
+    settings: ImageNormalizationSettings
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class ImageNormalizationService:
     """Create or designate durable image assets for presentation and OCR."""
 
     state: PipelineState
+    settings: ImageNormalizationSettings
 
     def execute(
         self,
@@ -71,11 +73,10 @@ class ImageNormalizationService:
         selection: NormalizationSelection = AllNormalizationCandidates(),
     ) -> NormalizationSummary:
         """Create image assets from PDFs or designate native images without copying."""
-        config = self.state.configuration
-        with open_target_store(config.target) as store:
+        with open_target_store(self.settings.target) as store:
             overrides = self.state.inversion_overrides
             assets = _iter_normalization_candidates(self.state, selection, max_items)
-            context = _NormalizationContext(self.state, store, overrides)
+            context = _NormalizationContext(self.state, store, overrides, self.settings)
             results = (_normalize_asset(context, asset) for asset in assets)
             return _summarize_normalization(results)
 
@@ -137,7 +138,7 @@ def _normalize_pdf_asset(
     """Render one PDF and store its presentation/OCR image assets."""
     pdf_bytes = context.store.read_bytes(asset.target_path)
     created = 0
-    for image, image_bytes in _iter_pdf_image_assets(context.state.configuration, asset, pdf_bytes, context.overrides):
+    for image, image_bytes in _iter_pdf_image_assets(context.settings, asset, pdf_bytes, context.overrides):
         _store_pdf_image(context.store, image, image_bytes)
         context.state.record(image_normalized(image))
         created += 1
@@ -146,25 +147,25 @@ def _normalize_pdf_asset(
 
 
 def _iter_pdf_image_assets(
-    config: PipelineConfig,
+    settings: ImageNormalizationSettings,
     asset: PdfAsset,
     pdf_bytes: bytes,
     overrides: InversionOverrides,
 ) -> Iterator[tuple[ImageAsset, bytes]]:
     """Yield normalised image records and bytes rendered from one PDF."""
-    for filename, image_bytes in explode_pdf_bytes(pdf_bytes, config.explode):
-        image = _pdf_image_asset(config, asset, filename)
+    for filename, image_bytes in explode_pdf_bytes(pdf_bytes, settings.explode):
+        image = _pdf_image_asset(settings, asset, filename)
         yield _normalize_bytes(image, image_bytes, filename, _is_forced_inverted(image, overrides)), image_bytes
 
 
-def _pdf_image_asset(config: PipelineConfig, asset: PdfAsset, filename: str) -> ImageAsset:
+def _pdf_image_asset(settings: ImageNormalizationSettings, asset: PdfAsset, filename: str) -> ImageAsset:
     """Build the canonical image-asset record for one rendered PDF image."""
     return ImageAsset(
         publication_id=asset.publication_id,
         issue_id=asset.document_id,
         page_id=PurePosixPath(filename).stem,
         source_url=asset.source_url,
-        target_path=f"{config.target.images_prefix}/{asset.document_id}/{filename}",
+        target_path=f"{settings.target.images_prefix}/{asset.document_id}/{filename}",
         issue_label=asset.document_id,
     )
 

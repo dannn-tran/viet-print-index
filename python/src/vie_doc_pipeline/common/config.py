@@ -95,6 +95,86 @@ class PipelineConfig:
     http_requests: HttpRequestConfig = HttpRequestConfig()
     config_toml: str | None = None
 
+    @property
+    def source_discovery(self) -> "SourceDiscoverySettings":
+        return SourceDiscoverySettings(
+            publication=self.publication,
+            pdf_prefix=self.target.pdf_prefix,
+            images_prefix=self.target.images_prefix,
+        )
+
+    @property
+    def source_fetch(self) -> "SourceFetchSettings":
+        return SourceFetchSettings(
+            self.target,
+            self.http_requests.max_concurrent_requests,
+            self.http_requests.backoff_max_seconds,
+        )
+
+    @property
+    def image_normalization(self) -> "ImageNormalizationSettings":
+        return ImageNormalizationSettings(self.target, self.explode)
+
+    @property
+    def ocr_submission(self) -> "OcrSubmissionSettings":
+        return OcrSubmissionSettings(self.target, self.ocr)
+
+    @property
+    def ocr_status(self) -> "OcrStatusSettings":
+        return OcrStatusSettings(self.target)
+
+    @property
+    def image_calibration(self) -> "ImageCalibrationSettings":
+        return ImageCalibrationSettings(self.publication.id)
+
+
+@dataclass(frozen=True)
+class SourceDiscoverySettings:
+    """Identity and path prefixes used while turning found records into assets."""
+
+    publication: PublicationConfig
+    pdf_prefix: str
+    images_prefix: str
+
+
+@dataclass(frozen=True)
+class SourceFetchSettings:
+    """Target and scheduling policy required to fetch source assets."""
+
+    target: TargetStorage
+    max_concurrent_requests: int
+    retry_delay_seconds: float
+
+
+@dataclass(frozen=True)
+class ImageNormalizationSettings:
+    """Target and PDF rendering options required to prepare page images."""
+
+    target: TargetStorage
+    explode: ExplodeParams
+
+
+@dataclass(frozen=True)
+class OcrSubmissionSettings:
+    """Target and language policy required to submit OCR work."""
+
+    target: TargetStorage
+    ocr: OcrConfig
+
+
+@dataclass(frozen=True)
+class OcrStatusSettings:
+    """Target required to look for completed OCR output."""
+
+    target: TargetStorage
+
+
+@dataclass(frozen=True)
+class ImageCalibrationSettings:
+    """Publication identity used to choose the default calibration directory."""
+
+    publication_id: str
+
 
 def load_config(config_path: str | Path) -> PipelineConfig:
     path = Path(config_path)

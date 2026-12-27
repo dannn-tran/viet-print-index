@@ -80,7 +80,7 @@ def source_discover(
     config = state.configuration
     with HttpClientFactory(config.http_requests) as http_client_factory:
         provider_factory = SourceItemProviderFactory(config.source, http_client_factory)
-        assets = SourceAssetDiscoveryService(state, provider_factory).execute(max_items=max_items)
+        assets = SourceAssetDiscoveryService(state, config.source_discovery, provider_factory).execute(max_items=max_items)
     print(f"Discovered  : {len(assets)}")
     print(f"State file  : {state_path}")
 
@@ -94,7 +94,11 @@ def source_fetch(
     """Fetch discovered original source assets into target storage."""
     state, state_path = _open_run(config_path, state_path)
     with HttpClientFactory(state.configuration.http_requests) as http_client_factory:
-        summary = SourceAssetFetchService(state, http_client_factory).execute(max_items=max_items)
+        summary = SourceAssetFetchService(
+            state,
+            state.configuration.source_fetch,
+            http_client_factory,
+        ).execute(max_items=max_items)
     print(f"Fetched     : {summary.fetched}")
     print(f"Already present: {summary.already_present}")
     print(f"Failed      : {summary.failed}")
@@ -121,7 +125,10 @@ def images_normalize(
                 state.record(image_inverted(selection.image_key))
             case AllNormalizationCandidates():
                 raise typer.BadParameter("--inverted requires --source-id or --image-id")
-    summary = ImageNormalizationService(state).execute(max_items=max_items, selection=selection)
+    summary = ImageNormalizationService(state, state.configuration.image_normalization).execute(
+        max_items=max_items,
+        selection=selection,
+    )
     print(f"Images created: {summary.created}")
     print(f"Native images : {summary.native_registered} (registered without copying)")
     print(f"Failed        : {summary.failed}")
@@ -164,7 +171,7 @@ def images_calibrate(
     out_dir: Annotated[Optional[Path], typer.Option(help="Output directory")] = None,
 ) -> None:
     """Inspect PDF-to-image variants for a representative source asset."""
-    summary = run_image_calibration(load_config(config_path), pdf, out_dir)
+    summary = run_image_calibration(load_config(config_path).image_calibration, pdf, out_dir)
     for variant in summary.variants:
         print(f"  {variant.name}: {variant.image_count} images → {variant.output_dir}")
     print("\nHeuristic suggestions for [explode] in your TOML:" if summary.hints else "\nNo heuristic hints. Try render variants.")
@@ -180,7 +187,7 @@ def ocr_submit_jobs(
 ) -> None:
     """Submit OCR jobs for normalized image assets without waiting."""
     state, state_path = _open_run(config_path, state_path)
-    summary = OcrJobSubmissionService(state).execute(max_items=max_items)
+    summary = OcrJobSubmissionService(state, state.configuration.ocr_submission).execute(max_items=max_items)
     print(f"Submitted   : {summary.submitted} images")
     print(f"State file  : {state_path}")
 
@@ -192,7 +199,7 @@ def ocr_check_status(
 ) -> None:
     """Report whether submitted OCR jobs have result files in GCS."""
     state, state_path = _open_run(config_path, state_path)
-    summary = OcrStatusService(state).execute()
+    summary = OcrStatusService(state, state.configuration.ocr_status).execute()
     print(f"Completed   : {summary.completed} images")
     print(f"Pending     : {summary.pending} images")
     print(f"State file  : {state_path}")

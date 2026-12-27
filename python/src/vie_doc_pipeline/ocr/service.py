@@ -11,7 +11,7 @@ from gc_vision_adapter.ocr.run import RunBatchOcrCommand, submit_ocr_batches
 from vie_doc_pipeline.ledger.events import ocr_job_submitted, ocr_output_available
 from vie_doc_pipeline.state import PipelineState
 from vpi_contracts.assets import ImageAsset
-from vie_doc_pipeline.common.config import GcsTarget
+from vie_doc_pipeline.common.config import GcsTarget, OcrStatusSettings, OcrSubmissionSettings
 
 
 @dataclass(frozen=True)
@@ -30,10 +30,10 @@ class OcrJobSubmissionService:
     """Submit OCR jobs for normalized image assets."""
 
     state: PipelineState
+    settings: OcrSubmissionSettings
 
     def execute(self, max_items: int | None = None) -> OcrSubmissionSummary:
-        config = self.state.configuration
-        target = _require_gcs_target(config.target)
+        target = _require_gcs_target(self.settings.target)
         assets = list(islice((
             item.asset
             for item in self.state.asset_states_with_event("image_normalized")
@@ -47,7 +47,7 @@ class OcrJobSubmissionService:
             input_file_prefix=target.images_prefix,
             output_bucket=target.bucket,
             output_prefix=target.ocr_output_prefix,
-            language_hints=config.ocr.language_hints,
+            language_hints=self.settings.ocr.language_hints,
         )
         uri_to_asset = {f"gs://{target.bucket}/{asset.target_path}": asset for asset in assets}
         jobs = submit_ocr_batches(target.project, command, list(uri_to_asset))
@@ -62,11 +62,12 @@ class OcrStatusService:
     """Check durable storage for completed OCR results."""
 
     state: PipelineState
+    settings: OcrStatusSettings
 
     def execute(self) -> OcrStatusSummary:
         """Check for OCR results in GCS and return completed and pending image counts."""
-        _require_gcs_target(self.state.configuration.target)
-        with _open_ocr_status_session(self.state) as session:
+        target = _require_gcs_target(self.settings.target)
+        with _open_ocr_status_session(self.state, target) as session:
             return session.check()
 
 
@@ -97,8 +98,10 @@ class _OcrStatusSession:
 
 
 @contextmanager
-def _open_ocr_status_session(state: PipelineState) -> Generator[_OcrStatusSession, None, None]:
-    target = _require_gcs_target(state.configuration.target)
+def _open_ocr_status_session(
+    state: PipelineState,
+    target: GcsTarget,
+) -> Generator[_OcrStatusSession, None, None]:
     client = storage.Client(project=target.project)
     try:
         yield _OcrStatusSession(state, client)

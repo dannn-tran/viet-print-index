@@ -14,6 +14,7 @@ from google.api_core import exceptions as google_exceptions
 
 from vie_doc_pipeline.ledger.events import EventRecord, failed, source_fetched
 from vie_doc_pipeline.state import PipelineState
+from vie_doc_pipeline.common.config import SourceFetchSettings
 from vie_doc_pipeline.http import (
     HttpClient,
     HttpClientFactory,
@@ -101,21 +102,26 @@ class _FetchContext:
 class SourceAssetFetchService:
     """Fetch discovered source assets and persist the outcomes."""
 
-    def __init__(self, state: PipelineState, http_client_factory: HttpClientFactory) -> None:
+    def __init__(
+        self,
+        state: PipelineState,
+        settings: SourceFetchSettings,
+        http_client_factory: HttpClientFactory,
+    ) -> None:
         self._state = state
+        self._settings = settings
         self._http_client_factory = http_client_factory
 
     def execute(self, max_items: int | None = None) -> FetchSummary:
         """Fetch discovered source assets into the configured target."""
-        config = self._state.configuration
-        with open_target_store(config.target) as store:
+        with open_target_store(self._settings.target) as store:
             assets = islice(self._state.eligible_source_assets(), max_items)
             context = _FetchContext(
                 store=store,
                 http=self._http_client_factory.get_client(),
-                retry_delay=config.http_requests.backoff_max_seconds,
+                retry_delay=self._settings.retry_delay_seconds,
             )
-            outcomes = _fetch_concurrently(context, assets, config.http_requests.max_concurrent_requests)
+            outcomes = _fetch_concurrently(context, assets, self._settings.max_concurrent_requests)
             recorded: list[FetchOutcome] = []
             for outcome in outcomes:
                 self._state.record(outcome.event)

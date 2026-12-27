@@ -6,7 +6,7 @@ from pathlib import Path
 import fitz
 
 from vie_doc_pipeline.images.pdf import ExplodeParams, explode_pdf_bytes
-from vie_doc_pipeline.common.config import PipelineConfig
+from vie_doc_pipeline.common.config import ImageCalibrationSettings
 
 
 @dataclass(frozen=True)
@@ -30,10 +30,14 @@ _VARIANTS: tuple[tuple[str, ExplodeParams], ...] = (
 )
 
 
-def run_image_calibration(config: PipelineConfig, pdf_path: Path, out_dir: Path | None = None) -> CalibrationSummary:
+def run_image_calibration(
+    settings: ImageCalibrationSettings,
+    pdf_path: Path,
+    out_dir: Path | None = None,
+) -> CalibrationSummary:
     if not pdf_path.exists():
         raise FileNotFoundError(pdf_path)
-    base = out_dir or Path("calibrate") / config.publication.id / pdf_path.stem
+    base = out_dir or Path("calibrate") / settings.publication_id / pdf_path.stem
     pdf_bytes = pdf_path.read_bytes()
     variants: list[CalibrationVariantSummary] = []
     for variant_name, params in _VARIANTS:

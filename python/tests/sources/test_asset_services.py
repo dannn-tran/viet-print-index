@@ -35,7 +35,7 @@ class AssetDiscoveryTest(unittest.TestCase):
         )
 
         with self.assertRaisesRegex(ValueError, "Unknown source item kind"):
-            SourceItemAssetMapper(config).to_asset(Mock(kind="audio", source_url="https://example.test/audio"))
+            SourceItemAssetMapper(config.source_discovery).to_asset(Mock(kind="audio", source_url="https://example.test/audio"))
 
     def test_pdf_document_identity_uses_decoded_file_stem(self) -> None:
         config = PipelineConfig(
@@ -48,7 +48,7 @@ class AssetDiscoveryTest(unittest.TestCase):
         )
 
         source_item = Mock(kind="pdf", source_url="https://example.test/Tu%E1%BA%A7n%20b%C3%A1o%20001.pdf")
-        asset = SourceItemAssetMapper(config).to_asset(source_item)
+        asset = SourceItemAssetMapper(config.source_discovery).to_asset(source_item)
 
         self.assertEqual(asset.document_id, "Tuần báo 001")
         self.assertEqual(asset.target_path, "doi-moi/pdf/Tu%E1%BA%A7n%20b%C3%A1o%20001.pdf")
@@ -73,7 +73,7 @@ class AssetDiscoveryTest(unittest.TestCase):
             with patch("vie_doc_pipeline.images.normalize.open_target_store", return_value=nullcontext(store)), \
                  patch("vie_doc_pipeline.images.normalize.check_inversion") as check:
                 check.return_value = Mock(inverted=False, needs_review=False)
-                summary = ImageNormalizationService(state).execute()
+                summary = ImageNormalizationService(state, config.image_normalization).execute()
 
             self.assertEqual(summary.created, 0)
             self.assertEqual(summary.native_registered, 1)
@@ -94,7 +94,7 @@ class AssetDiscoveryTest(unittest.TestCase):
         )
         item = Mock(kind="image", issue_id="WNyf19450905", issue_label="1945-09-05_WNyf19450905", page_id="001", source_url="https://example.test/001.jpg", width=10, height=20)
 
-        asset = SourceItemAssetMapper(config).to_asset(item)
+        asset = SourceItemAssetMapper(config.source_discovery).to_asset(item)
 
         self.assertEqual(asset.target_path, "cuu-quoc/images/1945-09-05_WNyf19450905/001.jpg")
 
@@ -113,7 +113,7 @@ class AssetDiscoveryTest(unittest.TestCase):
             source_item = Mock(kind="pdf", source_url="https://example.test/001.pdf")
             provider_factory = Mock(spec=SourceItemProviderFactory)
             provider_factory.create.return_value = _FakeSourceItemProvider([source_item])
-            service = SourceAssetDiscoveryService(state, provider_factory)
+            service = SourceAssetDiscoveryService(state, config.source_discovery, provider_factory)
             self.assertEqual(len(service.execute()), 1)
             self.assertEqual(service.execute(), [])
 
@@ -135,7 +135,7 @@ class AssetDiscoveryTest(unittest.TestCase):
             state = PipelineState.open(state_path, config)
             provider_factory = Mock(spec=SourceItemProviderFactory)
             provider_factory.create.return_value = _FakeSourceItemProvider(source_items)
-            service = SourceAssetDiscoveryService(state, provider_factory)
+            service = SourceAssetDiscoveryService(state, config.source_discovery, provider_factory)
             self.assertEqual(len(service.execute(max_items=1)), 1)
 
 

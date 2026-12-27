@@ -37,7 +37,7 @@ class OcrStateTest(unittest.TestCase):
             state.record(source_discovered(asset))
             state.record(ocr_job_submitted([asset.key], job_id="job-1", output_prefix="gs://bucket/pub/ocr/job-1")[0])
             with patch("vie_doc_pipeline.ocr.service.storage.Client", return_value=client):
-                summary = OcrStatusService(state).execute()
+                summary = OcrStatusService(state, config.ocr_status).execute()
 
         self.assertEqual((summary.completed, summary.pending), (0, 1))
         self.assertTrue(client.closed)
