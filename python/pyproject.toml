@@ -25,6 +25,7 @@ vpi-contracts = { workspace = true }
 [tool.uv.workspace]
 members = [
     "packages/vie-doc-application",
+    "packages/vpi-discovery",
     "packages/vpi-contracts",
     "packages/vpi-ocr",
 ]

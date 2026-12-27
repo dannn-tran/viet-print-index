@@ -24,12 +24,16 @@ CLI command.
 python/
   pyproject.toml
   uv.lock
+  packages/vpi-discovery/      # site-specific source asset URL enumeration
   packages/vpi-ocr/               # Vision batch submission and status capability
 ```
 
-The Python workspace uses `uv` with one shared lockfile. The full set of
-project boundaries and dependency relationships is still being redesigned;
-the rest of the current code layout should not be read as a settled target.
+`vpi-discovery` provides two explicit discovery flows: enumerating PDF links
+from a web page and enumerating page images from a Veridian catalogue.
+Downloading is a separate capability outside this package. The Python
+workspace uses `uv` with one shared lockfile. The full set of project
+boundaries and dependency relationships is still being redesigned; the rest
+of the current code layout should not be read as a settled target.
 
 `vpi-ocr` currently exposes `submit_batch()` and `get_operation_status()` as
 free functions that receive a caller-owned Vision client. Vision writes raw

@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "vie-doc-application",
     "vie-doc-cli",
+    "vpi-discovery",
     "vpi-contracts",
     "vpi-ocr",
 ]
@@ -630,6 +631,11 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [{ name = "ruff", specifier = ">=0.12" }]
+
+[[package]]
+name = "vpi-discovery"
+version = "0.1.0"
+source = { editable = "packages/vpi-discovery" }
 
 [[package]]
 name = "vpi-contracts"
