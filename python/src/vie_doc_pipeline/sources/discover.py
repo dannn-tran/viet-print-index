@@ -6,7 +6,7 @@ import urllib.parse
 from dataclasses import dataclass
 
 from vpi_contracts.assets import PdfAsset, SourceAsset, ImageAsset
-from vie_doc_pipeline.common.config import SourceDiscoverySettings
+from vie_doc_pipeline.sources.config import SourceDiscoverySettings
 from vie_doc_pipeline.sources.models import DiscoveredSourceItem
 from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
 from vie_doc_pipeline.ledger.events import source_discovered

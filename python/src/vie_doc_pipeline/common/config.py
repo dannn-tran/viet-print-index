@@ -5,84 +5,30 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Literal, TypeAlias
 
-from vie_doc_pipeline.images.pdf import ExplodeParams
-from vie_doc_pipeline.http import HttpRequestConfig
-
-
-@dataclass(frozen=True)
-class PublicationConfig:
-    id: str
-    name: str
-
-
-@dataclass(frozen=True)
-class GcsTarget:
-    """Google Cloud Storage target for durable source, image, and OCR objects."""
-
-    project: str
-    bucket: str
-    pdf_prefix: str
-    images_prefix: str
-    ocr_output_prefix: str
-    type: Literal["gcs"] = "gcs"
-
-
-@dataclass(frozen=True)
-class LocalTarget:
-    """Filesystem target using paths relative to one local root directory."""
-
-    root: str = "."
-    pdf_prefix: str = "pdf"
-    images_prefix: str = "images"
-    ocr_output_prefix: str = "ocr"
-    type: Literal["local"] = "local"
-
-
-TargetStorage: TypeAlias = GcsTarget | LocalTarget
-
-
-@dataclass(frozen=True)
-class VeridianSource:
-    catalogue_url: str
-    image_server_url: str
-    title_id: str
-    from_date: date
-    to_date: date
-
-
-@dataclass(frozen=True)
-class WebPagePdfSource:
-    page_url: str
-
-
-@dataclass(frozen=True)
-class UrlSequencePdfSource:
-    base_url: str
-    pattern: str
-    issue_range: tuple[int, int]
-    extra_urls: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class UrlListPdfSource:
-    urls: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class LocalPdfSource:
-    path: str
-
-
-SourceConfig: TypeAlias = (
-    VeridianSource | WebPagePdfSource | UrlSequencePdfSource | UrlListPdfSource | LocalPdfSource
+from vie_doc_pipeline.common.models import (
+    GcsTarget,
+    LocalPdfSource,
+    LocalTarget,
+    PublicationConfig,
+    SourceConfig,
+    TargetStorage,
+    UrlListPdfSource,
+    UrlSequencePdfSource,
+    VeridianSource,
+    WebPagePdfSource,
 )
-
-
-@dataclass(frozen=True)
-class OcrConfig:
-    language_hints: tuple[str, ...] = ()
+from vie_doc_pipeline.images.config import (
+    ExplodeParams,
+    ImageCalibrationSettings,
+    ImageNormalizationSettings,
+)
+from vie_doc_pipeline.ocr.config import OcrConfig, OcrStatusSettings, OcrSubmissionSettings
+from vie_doc_pipeline.sources.config import (
+    HttpRequestConfig,
+    SourceDiscoverySettings,
+    SourceFetchSettings,
+)
 
 
 @dataclass(frozen=True)
@@ -126,54 +72,6 @@ class PipelineConfig:
     @property
     def image_calibration(self) -> "ImageCalibrationSettings":
         return ImageCalibrationSettings(self.publication.id)
-
-
-@dataclass(frozen=True)
-class SourceDiscoverySettings:
-    """Identity and path prefixes used while turning found records into assets."""
-
-    publication: PublicationConfig
-    pdf_prefix: str
-    images_prefix: str
-
-
-@dataclass(frozen=True)
-class SourceFetchSettings:
-    """Target and scheduling policy required to fetch source assets."""
-
-    target: TargetStorage
-    max_concurrent_requests: int
-    retry_delay_seconds: float
-
-
-@dataclass(frozen=True)
-class ImageNormalizationSettings:
-    """Target and PDF rendering options required to prepare page images."""
-
-    target: TargetStorage
-    explode: ExplodeParams
-
-
-@dataclass(frozen=True)
-class OcrSubmissionSettings:
-    """Target and language policy required to submit OCR work."""
-
-    target: TargetStorage
-    ocr: OcrConfig
-
-
-@dataclass(frozen=True)
-class OcrStatusSettings:
-    """Target required to look for completed OCR output."""
-
-    target: TargetStorage
-
-
-@dataclass(frozen=True)
-class ImageCalibrationSettings:
-    """Publication identity used to choose the default calibration directory."""
-
-    publication_id: str
 
 
 def load_config(config_path: str | Path) -> PipelineConfig:

@@ -13,19 +13,9 @@ import urllib3
 from urllib3.exceptions import HTTPError, MaxRetryError
 from urllib3.util import Retry, Timeout
 
+from vie_doc_pipeline.sources.config import HttpRequestConfig
+
 _RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
-
-
-@dataclass(frozen=True)
-class HttpRequestConfig:
-    """Concurrency, pacing, and retry policy for HTTP requests."""
-
-    max_concurrent_requests: int = 4
-    min_interval_seconds: float = 0.0
-    max_attempts: int = 5
-    backoff_factor: float = 1.0
-    backoff_max_seconds: float = 30.0
-    backoff_jitter_seconds: float = 0.5
 
 
 @dataclass(frozen=True)

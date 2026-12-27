@@ -6,7 +6,6 @@ from datetime import date
 from vie_doc_pipeline.common.config import (
     GcsTarget,
     LocalTarget,
-    OcrConfig,
     PipelineConfig,
     PublicationConfig,
     UrlSequencePdfSource,
@@ -19,8 +18,9 @@ from vie_doc_pipeline.common.config import (
     _validate_config,
     load_config,
 )
-from vie_doc_pipeline.images.pdf import ExplodeParams
-from vie_doc_pipeline.http import HttpRequestConfig
+from vie_doc_pipeline.images.config import ExplodeParams
+from vie_doc_pipeline.ocr.config import OcrConfig
+from vie_doc_pipeline.sources.config import HttpRequestConfig
 
 
 class PipelineConfigTest(unittest.TestCase):

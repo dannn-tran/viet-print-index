@@ -5,8 +5,8 @@ from pathlib import Path
 
 import fitz
 
-from vie_doc_pipeline.images.pdf import ExplodeParams, explode_pdf_bytes
-from vie_doc_pipeline.common.config import ImageCalibrationSettings
+from vie_doc_pipeline.images.config import ExplodeParams, ImageCalibrationSettings
+from vie_doc_pipeline.images.pdf import explode_pdf_bytes
 
 
 @dataclass(frozen=True)

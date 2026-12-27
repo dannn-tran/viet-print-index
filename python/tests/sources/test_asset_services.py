@@ -10,14 +10,14 @@ from vie_doc_pipeline.state import PipelineState
 from vpi_contracts.assets import ImageAsset
 from vie_doc_pipeline.common.config import (
     GcsTarget,
-    OcrConfig,
     PipelineConfig,
     PublicationConfig,
     UrlListPdfSource,
     VeridianSource,
     WebPagePdfSource,
 )
-from vie_doc_pipeline.images.pdf import ExplodeParams
+from vie_doc_pipeline.images.config import ExplodeParams
+from vie_doc_pipeline.ocr.config import OcrConfig
 from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
 from vie_doc_pipeline.sources.discover import SourceAssetDiscoveryService, SourceItemAssetMapper
 from vie_doc_pipeline.images.normalize import ImageNormalizationService

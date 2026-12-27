@@ -1,20 +1,5 @@
-from dataclasses import dataclass
-
 import fitz
-
-
-@dataclass(frozen=True)
-class ExplodeParams:
-    negate_png: bool = False
-    preserve_crop: bool = False
-    preserve_orientation: bool = False
-    no_annotations: bool = False
-    no_text: bool = False
-    dpi: int = 300
-
-    def __post_init__(self) -> None:
-        if self.dpi < 1:
-            raise ValueError("dpi must be at least one")
+from vie_doc_pipeline.images.config import ExplodeParams
 
 
 def explode_pdf_bytes(pdf_bytes: bytes, params: ExplodeParams) -> list[tuple[str, bytes]]:

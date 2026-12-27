@@ -11,7 +11,8 @@ from gc_vision_adapter.ocr.run import RunBatchOcrCommand, submit_ocr_batches
 from vie_doc_pipeline.ledger.events import ocr_job_submitted, ocr_output_available
 from vie_doc_pipeline.state import PipelineState
 from vpi_contracts.assets import ImageAsset
-from vie_doc_pipeline.common.config import GcsTarget, OcrStatusSettings, OcrSubmissionSettings
+from vie_doc_pipeline.common.models import GcsTarget
+from vie_doc_pipeline.ocr.config import OcrStatusSettings, OcrSubmissionSettings
 
 
 @dataclass(frozen=True)

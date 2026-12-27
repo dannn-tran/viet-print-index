@@ -3,8 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from vie_doc_pipeline.common.config import GcsTarget, LocalPdfSource, OcrConfig, PipelineConfig, PublicationConfig
-from vie_doc_pipeline.images.pdf import ExplodeParams
+from vie_doc_pipeline.common.config import GcsTarget, LocalPdfSource, PipelineConfig, PublicationConfig
+from vie_doc_pipeline.images.config import ExplodeParams
+from vie_doc_pipeline.ocr.config import OcrConfig
 from vie_doc_pipeline.ledger.events import ocr_job_submitted, source_discovered
 from vie_doc_pipeline.state import PipelineState
 from vpi_contracts.assets import ImageAsset

@@ -5,14 +5,15 @@ from unittest.mock import patch
 
 from vie_doc_pipeline.common.config import (
     GcsTarget,
-    OcrConfig,
     PipelineConfig,
     PublicationConfig,
     UrlSequencePdfSource,
     VeridianSource,
 )
-from vie_doc_pipeline.images.pdf import ExplodeParams
-from vie_doc_pipeline.http import HttpClientFactory, HttpRequestConfig, _encode_url
+from vie_doc_pipeline.images.config import ExplodeParams
+from vie_doc_pipeline.http import HttpClientFactory, _encode_url
+from vie_doc_pipeline.ocr.config import OcrConfig
+from vie_doc_pipeline.sources.config import HttpRequestConfig
 from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
 
 
