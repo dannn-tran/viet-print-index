@@ -5,7 +5,7 @@ from __future__ import annotations
 import urllib.parse
 from html.parser import HTMLParser
 
-from vpi_discovery._http import fetch_text
+from vpi_discovery.http import HttpClient
 
 _HTML_ENCODING = "utf-8"
 
@@ -27,12 +27,12 @@ class _PdfLinkParser(HTMLParser):
                 self.urls.append(url)
 
 
-def enumerate_web_page_pdfs(page_url: str) -> tuple[str, ...]:
+def enumerate_web_page_pdfs(page_url: str, *, http: HttpClient) -> tuple[str, ...]:
     """Fetch one index page and return its distinct PDF links in page order."""
     if not page_url.strip():
         raise ValueError("page_url must not be empty")
 
-    page_html = fetch_text(page_url, encoding=_HTML_ENCODING)
+    page_html = http.fetch_text(page_url, encoding=_HTML_ENCODING)
     parser = _PdfLinkParser(page_url)
     parser.feed(page_html)
     parser.close()

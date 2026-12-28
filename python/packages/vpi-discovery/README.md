@@ -9,6 +9,16 @@ Discovery returns URLs and source metadata. It does not download asset
 contents, write files, or register results in a catalog. A separate workflow
 or capability can consume the returned URLs to download assets.
 
+Both operations receive a caller-owned `HttpClient` protocol. The workflow
+creates and closes its concrete client and configures its timeout, retries,
+backoff, and request pacing. Discovery makes requests and parses responses; it
+does not own those HTTP policies.
+
+```python
+class HttpClient(Protocol):
+    def fetch_text(self, url: str, *, encoding: str) -> str: ...
+```
+
 ## Web page PDF links
 
 The web-page flow fetches one index page, extracts links to PDF files,
@@ -16,7 +26,11 @@ resolves relative links against the page URL, and deduplicates the results
 while preserving their first-seen order.
 
 ```python
-def enumerate_web_page_pdfs(page_url: str) -> tuple[str, ...]: ...
+def enumerate_web_page_pdfs(
+    page_url: str,
+    *,
+    http: HttpClient,
+) -> tuple[str, ...]: ...
 ```
 
 This shape covers the current Doi Moi, Indochine, Ngay Nay, and Phong Hoa
@@ -56,6 +70,8 @@ class VeridianIssue:
 
 def enumerate_veridian_issues(
     source: VeridianSource,
+    *,
+    http: HttpClient,
 ) -> tuple[VeridianIssue, ...]: ...
 ```
 
@@ -69,11 +85,11 @@ do not establish a new publication identity contract.
 src/vpi_discovery/
   web_page.py   # enumerate_web_page_pdfs
   veridian.py   # enumerate_veridian_issues
+  http.py       # caller-owned HTTP client protocol
   models.py     # VeridianSource, VeridianIssue, and VeridianPage
 ```
 
-Both flows make GET requests with a 30-second timeout. HTTP and decoding
-failures surface to the caller; the package does not retry automatically.
+HTTP and decoding failures from the client surface to the caller.
 URL-sequence generation, explicit URL lists, and local directory enumeration
 are outside this first scope. In particular, the current Thanh Nghi
 configuration uses a URL sequence and is not covered yet.
