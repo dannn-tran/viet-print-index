@@ -46,7 +46,7 @@ shared by the pages in that issue.
 ```python
 @dataclass(frozen=True)
 class VeridianSource:
-    catalogue_url: str
+    veridian_base_url: str
     image_server_url: str
     title_id: str
     from_date: date

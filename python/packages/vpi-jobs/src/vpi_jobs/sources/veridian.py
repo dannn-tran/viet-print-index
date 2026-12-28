@@ -54,9 +54,11 @@ def iter_source_items_from_veridian(
     http: HttpClient,
 ) -> Iterator[DiscoveredSourceItem]:
     """Discover native full-page images from a configured Veridian catalogue."""
-    catalogue_url = config.catalogue_url.rstrip("/")
+    veridian_base_url = config.veridian_base_url.rstrip("/")
     catalogue_html = http.fetch_text(
-        _catalogue_url_for(catalogue_url, a="cl", cl="CL1", sp=config.title_id, ai="1"),
+        _veridian_request_url(
+            veridian_base_url, a="cl", cl="CL1", sp=config.title_id, ai="1"
+        ),
         encoding=_VERIDIAN_HTML_ENCODING,
     )
     issues = sorted(_issues_from_catalogue_html(catalogue_html, config.title_id), key=lambda issue: issue.published_on)
@@ -64,7 +66,7 @@ def iter_source_items_from_veridian(
         if not config.from_date <= issue.published_on <= config.to_date:
             continue
         issue_html = http.fetch_text(
-            _catalogue_url_for(catalogue_url, a="d", d=issue.oid),
+            _veridian_request_url(veridian_base_url, a="d", d=issue.oid),
             encoding=_VERIDIAN_HTML_ENCODING,
         )
         for page in _parse_pages(issue_html, issue.oid):
@@ -79,8 +81,8 @@ def iter_source_items_from_veridian(
             )
 
 
-def _catalogue_url_for(catalogue_url: str, **query: str) -> str:
-    return catalogue_url + "?" + urllib.parse.urlencode(query)
+def _veridian_request_url(veridian_base_url: str, **query: str) -> str:
+    return veridian_base_url + "?" + urllib.parse.urlencode(query)
 
 
 def _page_image_url(image_server_url: str, page: Page) -> str:

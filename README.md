@@ -246,7 +246,7 @@ uv run --project python vie-pipeline ocr check-status sources/nlv-cuu-quoc.toml
 uv run --project python vie-pipeline status sources/nlv-cuu-quoc.toml
 ```
 
-The source config must provide `type = "veridian"`, `catalogue_url`,
+The source config must provide `type = "veridian"`, `veridian_base_url`,
 `image_server_url`, the NLV `title_id`, and an inclusive `from_date`/`to_date`.
 `source discover` requests Veridian's complete issue catalogue (`ai=1`), filters
 the direct issue links to the configured date range, records each source image in

@@ -136,7 +136,7 @@ def _parse_source(raw: Mapping[str, object]) -> SourceConfig:
     match source_type:
         case "veridian":
             return VeridianSource(
-                catalogue_url=_required_string(raw, "catalogue_url", "source"),
+                veridian_base_url=_required_string(raw, "veridian_base_url", "source"),
                 image_server_url=_required_string(raw, "image_server_url", "source"),
                 title_id=_required_string(raw, "title_id", "source"),
                 from_date=_parse_required_date(raw, "from_date"),

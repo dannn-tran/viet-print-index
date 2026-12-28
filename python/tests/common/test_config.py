@@ -71,7 +71,7 @@ class PipelineConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source.from_date"):
             _parse_source({
                 "type": "veridian",
-                "catalogue_url": "https://example.test/catalogue",
+                "veridian_base_url": "https://example.test/catalogue",
                 "image_server_url": "https://example.test/images",
                 "title_id": "WNyf",
                 "from_date": "not-a-date",
@@ -102,7 +102,7 @@ images_prefix = "images"
 ocr_output_prefix = "ocr"
 [source]
 type = "veridian"
-catalogue_url = "https://example.test/catalogue"
+veridian_base_url = "https://example.test/catalogue"
 image_server_url = "https://example.test/images"
 title_id = "WNyf"
 """, encoding="utf-8")

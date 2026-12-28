@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from datetime import date
+from unittest.mock import Mock
 from unittest import TestCase
 
 from vpi_discovery import (
+    HttpClient,
     VeridianIssue,
     VeridianPage,
     VeridianSource,
@@ -15,18 +17,22 @@ class VeridianDiscoveryTest(TestCase):
     def test_catalogue_has_matching_issues__then_groups_pages_and_filters_dates(
         self,
     ) -> None:
-        http = _FakeHttp(
-            [
-                """
+        catalogue_html = """
                 <a href="?a=d&amp;d=WNyf19510101">January</a>
                 <a href="?a=d&amp;d=WNyf19510101">duplicate</a>
                 <a href="?a=d&amp;d=WNyf19510201">February</a>
                 <a href="?a=d&amp;d=Other19510102">other title</a>
                 <a href="?a=d&amp;d=WNyf19511301">bad date</a>
-                """,
-                "var documentOID = 'WNyf19510101'; var pageImageSizes = "
-                "{ '1.1':{'w':1890,'h':2602}, '1.2':{'w':800,'h':1000} };",
-            ]
+                """
+        issue_html = (
+            "var documentOID = 'WNyf19510101'; var pageImageSizes = "
+            "{ '1.1':{'w':1890,'h':2602}, '1.2':{'w':800,'h':1000} };"
+        )
+        http = _stub_http(
+            {
+                "https://example.test/catalogue?a=cl&cl=CL1&sp=WNyf&ai=1": catalogue_html,
+                "https://example.test/catalogue?a=d&d=WNyf19510101": issue_html,
+            }
         )
 
         with self.assertLogs("vpi_discovery.veridian", level="WARNING") as logs:
@@ -64,20 +70,33 @@ class VeridianDiscoveryTest(TestCase):
                 ),
             ),
         )
-        self.assertEqual(len(http.requests), 2)
-        self.assertIn("sp=WNyf", http.requests[0][0])
-        self.assertIn("d=WNyf19510101", http.requests[1][0])
-        self.assertEqual([encoding for _, encoding in http.requests], ["latin-1"] * 2)
+        self.assertEqual(2, http.fetch_text.call_count)
+        requests = [call.args[0] for call in http.fetch_text.call_args_list]
+        self.assertEqual(
+            [
+                "https://example.test/catalogue?a=cl&cl=CL1&sp=WNyf&ai=1",
+                "https://example.test/catalogue?a=d&d=WNyf19510101",
+            ],
+            requests,
+        )
+        self.assertEqual(
+            ["latin-1", "latin-1"],
+            [call.kwargs["encoding"] for call in http.fetch_text.call_args_list],
+        )
 
     def test_issue_view_has_wrong_identifier__then_raises_value_error(
         self,
     ) -> None:
-        http = _FakeHttp(
-            [
-                "<a href='?d=WNyf19510101'>issue</a>",
-                "var documentOID = 'WNyf19510102'; "
-                "var pageImageSizes = { '1.1':{'w':10,'h':20} };",
-            ]
+        http = _stub_http(
+            {
+                "https://example.test/catalogue?a=cl&cl=CL1&sp=WNyf&ai=1": (
+                    "<a href='?d=WNyf19510101'>issue</a>"
+                ),
+                "https://example.test/catalogue?a=d&d=WNyf19510101": (
+                    "var documentOID = 'WNyf19510102'; "
+                    "var pageImageSizes = { '1.1':{'w':10,'h':20} };"
+                ),
+            }
         )
 
         with self.assertRaisesRegex(ValueError, "does not match"):
@@ -86,7 +105,7 @@ class VeridianDiscoveryTest(TestCase):
     def test_date_range_is_reversed__then_rejects_source(self) -> None:
         with self.assertRaisesRegex(ValueError, "from_date must not be after to_date"):
             VeridianSource(
-                catalogue_url="https://example.test/catalogue",
+                veridian_base_url="https://example.test/catalogue",
                 image_server_url="https://example.test/images",
                 title_id="WNyf",
                 from_date=date(1951, 2, 1),
@@ -94,19 +113,22 @@ class VeridianDiscoveryTest(TestCase):
             )
 
 
-class _FakeHttp:
-    def __init__(self, responses: list[str]) -> None:
-        self._responses = iter(responses)
-        self.requests: list[tuple[str, str]] = []
+def _stub_http(responses_by_url: dict[str, str]) -> Mock:
+    http = Mock(spec=HttpClient)
 
-    def fetch_text(self, url: str, *, encoding: str) -> str:
-        self.requests.append((url, encoding))
-        return next(self._responses)
+    def fetch_text(url: str, *, encoding: str) -> str:
+        try:
+            return responses_by_url[url]
+        except KeyError as error:
+            raise AssertionError(f"No Veridian response configured for {url!r}") from error
+
+    http.fetch_text.side_effect = fetch_text
+    return http
 
 
 def _source() -> VeridianSource:
     return VeridianSource(
-        catalogue_url="https://example.test/catalogue",
+        veridian_base_url="https://example.test/catalogue",
         image_server_url="https://example.test/images",
         title_id="WNyf",
         from_date=date(1951, 1, 1),

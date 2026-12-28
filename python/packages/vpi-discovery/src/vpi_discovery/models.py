@@ -10,15 +10,15 @@ from datetime import date
 class VeridianSource:
     """Endpoints and issue date range required for one Veridian title."""
 
-    catalogue_url: str
+    veridian_base_url: str
     image_server_url: str
     title_id: str
     from_date: date
     to_date: date
 
     def __post_init__(self) -> None:
-        if not self.catalogue_url.strip():
-            raise ValueError("catalogue_url must not be empty")
+        if not self.veridian_base_url.strip():
+            raise ValueError("veridian_base_url must not be empty")
         if not self.image_server_url.strip():
             raise ValueError("image_server_url must not be empty")
         if not self.title_id.strip():

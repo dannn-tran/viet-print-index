@@ -44,7 +44,7 @@ class VeridianParsingTest(unittest.TestCase):
 
     def test_discovery_limit_stops_before_later_issue_requests(self) -> None:
         config = VeridianSource(
-            catalogue_url="https://example.test/catalogue",
+            veridian_base_url="https://example.test/catalogue",
             image_server_url="https://example.test/images",
             title_id="WNyf",
             from_date=date(1951, 1, 1),

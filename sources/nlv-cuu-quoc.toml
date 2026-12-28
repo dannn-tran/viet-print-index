@@ -12,7 +12,7 @@ ocr_output_prefix = "nlv-cuu-quoc/ocr"
 
 [source]
 type = "veridian"
-catalogue_url = "http://baochi.nlv.gov.vn/baochi/cgi-bin/baochi"
+veridian_base_url = "http://baochi.nlv.gov.vn/baochi/cgi-bin/baochi"
 image_server_url = "http://baochi.nlv.gov.vn/baochi/cgi-bin/imageserver/imageserver.pl"
 title_id = "WNyf"
 from_date = "1945-09-01"

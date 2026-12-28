@@ -33,10 +33,10 @@ def enumerate_veridian_issues(
     source: VeridianSource, *, http: HttpClient
 ) -> tuple[VeridianIssue, ...]:
     """Enumerate matching issues and their native page-image URLs."""
-    catalogue_url = source.catalogue_url.rstrip("/")
+    veridian_base_url = source.veridian_base_url.rstrip("/")
     catalogue_html = http.fetch_text(
         _url_with_query(
-            catalogue_url, {"a": "cl", "cl": "CL1", "sp": source.title_id, "ai": "1"}
+            veridian_base_url, {"a": "cl", "cl": "CL1", "sp": source.title_id, "ai": "1"}
         ),
         encoding=_CATALOGUE_ENCODING,
     )
@@ -53,7 +53,7 @@ def enumerate_veridian_issues(
     results: list[VeridianIssue] = []
     for issue in matching_issues:
         issue_html = http.fetch_text(
-            _url_with_query(catalogue_url, {"a": "d", "d": issue.issue_id}),
+            _url_with_query(veridian_base_url, {"a": "d", "d": issue.issue_id}),
             encoding=_CATALOGUE_ENCODING,
         )
         pages = _pages_from_issue_html(
