@@ -39,7 +39,7 @@ class _FakeHttpClient:
 
 
 class DownloadOnlyJobTemplateTests(unittest.TestCase):
-    def test_when_page_lists_pdf_links__then_downloads_files_to_destination(self) -> None:
+    def test_page_lists_pdf_links__then_downloads_files_to_destination(self) -> None:
         page_url = "https://example.test/issues/7"
         asset_url = "https://example.test/pdfs/issue-7.pdf"
         client = _FakeHttpClient(
@@ -64,7 +64,7 @@ class DownloadOnlyJobTemplateTests(unittest.TestCase):
         self.assertEqual([page_url], client.text_requests)
         self.assertEqual([asset_url], client.byte_requests)
 
-    def test_when_download_fails_for_one_asset__then_later_asset_is_attempted(self) -> None:
+    def test_download_fails_for_one_asset__then_later_asset_is_attempted(self) -> None:
         first_url = "https://example.test/pdfs/first.pdf"
         second_url = "https://example.test/pdfs/second.pdf"
         client = _FakeHttpClient(
@@ -89,7 +89,7 @@ class DownloadOnlyJobTemplateTests(unittest.TestCase):
 
 
 class DownloadAssetsTests(unittest.TestCase):
-    def test_when_destination_file_already_exists__then_skips_fetch(self) -> None:
+    def test_destination_file_already_exists__then_skips_fetch(self) -> None:
         url = "https://example.test/pdfs/issue.pdf"
         client = _FakeHttpClient("", {url: b"replacement"})
 
@@ -105,7 +105,7 @@ class DownloadAssetsTests(unittest.TestCase):
 
         self.assertEqual([], client.byte_requests)
 
-    def test_when_urls_have_same_destination_name__then_rejects_before_fetch(self) -> None:
+    def test_urls_have_same_destination_name__then_rejects_before_fetch(self) -> None:
         first_url = "https://one.test/archive/Issue.pdf"
         second_url = "https://two.test/other/issue.PDF"
         client = _FakeHttpClient("", {})
@@ -116,7 +116,7 @@ class DownloadAssetsTests(unittest.TestCase):
 
         self.assertEqual([], client.byte_requests)
 
-    def test_when_destination_appears_during_download__then_does_not_overwrite_it(self) -> None:
+    def test_destination_appears_during_download__then_does_not_overwrite_it(self) -> None:
         url = "https://example.test/pdfs/issue.pdf"
 
         class RacingClient:

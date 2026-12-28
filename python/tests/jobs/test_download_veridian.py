@@ -41,7 +41,7 @@ class _FakeVeridianClient:
 
 
 class VeridianArchiveDownloadTests(unittest.TestCase):
-    def test_when_asset_has_no_issue_identity__then_catalogues_it_unassociated(self) -> None:
+    def test_asset_has_no_issue_identity__then_catalogues_it_unassociated(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             catalogue_path = Path(temp_dir) / "catalogue.sqlite"
             with ArchiveCatalogue(catalogue_path) as catalogue:
@@ -64,7 +64,7 @@ class VeridianArchiveDownloadTests(unittest.TestCase):
         self.assertIsNone(asset.issue_id)
         self.assertEqual("source/asset-1.pdf", asset.relative_path)
 
-    def test_when_veridian_pages_are_downloaded__then_catalogues_issue_and_files(self) -> None:
+    def test_veridian_pages_are_downloaded__then_catalogues_issue_and_files(self) -> None:
         first_url = (
             "https://example.test/images?color=all&ext=jpg&oid=WNyf19510101.1.1&"
             "key=&width=100&crop=0%2C0%2C100%2C200"
@@ -109,7 +109,7 @@ class VeridianArchiveDownloadTests(unittest.TestCase):
         self.assertEqual("cuu-quoc/issues/WNyf19510101/pages/001.jpg", asset.relative_path)
         self.assertEqual(8, asset.size_bytes)
 
-    def test_when_page_download_fails__then_keeps_discovered_issue_metadata(self) -> None:
+    def test_page_download_fails__then_keeps_discovered_issue_metadata(self) -> None:
         first_url = (
             "https://example.test/images?color=all&ext=jpg&oid=WNyf19510101.1.1&"
             "key=&width=100&crop=0%2C0%2C100%2C200"

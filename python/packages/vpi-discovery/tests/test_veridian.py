@@ -12,7 +12,7 @@ from vpi_discovery import (
 
 
 class VeridianDiscoveryTest(TestCase):
-    def test_when_catalogue_has_matching_issues__then_groups_pages_and_filters_dates(
+    def test_catalogue_has_matching_issues__then_groups_pages_and_filters_dates(
         self,
     ) -> None:
         http = _FakeHttp(
@@ -69,7 +69,7 @@ class VeridianDiscoveryTest(TestCase):
         self.assertIn("d=WNyf19510101", http.requests[1][0])
         self.assertEqual([encoding for _, encoding in http.requests], ["latin-1"] * 2)
 
-    def test_when_issue_view_has_wrong_identifier__then_raises_value_error(
+    def test_issue_view_has_wrong_identifier__then_raises_value_error(
         self,
     ) -> None:
         http = _FakeHttp(
@@ -83,7 +83,7 @@ class VeridianDiscoveryTest(TestCase):
         with self.assertRaisesRegex(ValueError, "does not match"):
             enumerate_veridian_issues(_source(), http=http)
 
-    def test_when_date_range_is_reversed__then_rejects_source(self) -> None:
+    def test_date_range_is_reversed__then_rejects_source(self) -> None:
         with self.assertRaisesRegex(ValueError, "from_date must not be after to_date"):
             VeridianSource(
                 catalogue_url="https://example.test/catalogue",

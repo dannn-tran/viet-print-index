@@ -15,7 +15,7 @@ from vpi_ocr import (
 
 
 class SubmitBatchTests(unittest.TestCase):
-    def test_when_two_images_are_provided__then_sends_requests_and_returns_operation_name(
+    def test_two_images_are_provided__then_sends_requests_and_returns_operation_name(
         self,
     ) -> None:
         client = Mock()
@@ -44,7 +44,7 @@ class SubmitBatchTests(unittest.TestCase):
         self.assertEqual(config.gcs_destination.uri, "gs://bucket/ocr/run-1/batch-0/")
         self.assertEqual(config.batch_size, 20)
 
-    def test_when_image_uris_are_empty__then_raises_value_error_without_calling_vision(
+    def test_image_uris_are_empty__then_raises_value_error_without_calling_vision(
         self,
     ) -> None:
         client = Mock()
@@ -58,7 +58,7 @@ class SubmitBatchTests(unittest.TestCase):
 
         client.async_batch_annotate_images.assert_not_called()
 
-    def test_when_output_prefix_is_empty__then_raises_value_error_without_calling_vision(
+    def test_output_prefix_is_empty__then_raises_value_error_without_calling_vision(
         self,
     ) -> None:
         client = Mock()
@@ -74,7 +74,7 @@ class SubmitBatchTests(unittest.TestCase):
 
 
 class GetOperationStatusTests(unittest.TestCase):
-    def test_when_operation_is_not_done__then_returns_pending(self) -> None:
+    def test_operation_is_not_done__then_returns_pending(self) -> None:
         client = Mock()
         client.get_operation.return_value = operations_pb2.Operation(done=False)
 
@@ -85,7 +85,7 @@ class GetOperationStatusTests(unittest.TestCase):
             request={"name": "projects/p/operations/op-1"}
         )
 
-    def test_when_operation_is_done_without_error__then_returns_completed(self) -> None:
+    def test_operation_is_done_without_error__then_returns_completed(self) -> None:
         client = Mock()
         client.get_operation.return_value = operations_pb2.Operation(done=True)
 
@@ -93,7 +93,7 @@ class GetOperationStatusTests(unittest.TestCase):
 
         self.assertEqual(result, OperationCompleted("projects/p/operations/op-1"))
 
-    def test_when_operation_is_done_with_error__then_returns_failure_details(
+    def test_operation_is_done_with_error__then_returns_failure_details(
         self,
     ) -> None:
         operation = operations_pb2.Operation(done=True)
@@ -109,7 +109,7 @@ class GetOperationStatusTests(unittest.TestCase):
             OperationFailed("projects/p/operations/op-1", 13, "provider failure"),
         )
 
-    def test_when_operation_name_is_empty__then_raises_value_error_without_calling_vision(
+    def test_operation_name_is_empty__then_raises_value_error_without_calling_vision(
         self,
     ) -> None:
         client = Mock()

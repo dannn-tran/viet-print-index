@@ -129,7 +129,7 @@ class RequestSchedulerTest(unittest.TestCase):
 
 
 class HttpClientStreamingIntegrationTest(unittest.TestCase):
-    def test_when_local_server_sends_asset__then_streams_response_to_file(self) -> None:
+    def test_local_server_sends_asset__then_streams_response_to_file(self) -> None:
         body = b"first chunk\nsecond chunk\n"
 
         class AssetHandler(BaseHTTPRequestHandler):

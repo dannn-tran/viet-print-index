@@ -6,7 +6,7 @@ from vpi_discovery import enumerate_web_page_pdfs
 
 
 class WebPagePdfDiscoveryTest(TestCase):
-    def test_when_page_has_relative_pdf_links__then_returns_unique_absolute_urls(
+    def test_page_has_relative_pdf_links__then_returns_unique_absolute_urls(
         self,
     ) -> None:
         http = _FakeHttp(
@@ -34,7 +34,7 @@ class WebPagePdfDiscoveryTest(TestCase):
             [("https://example.test/catalog/index.html", "utf-8")],
         )
 
-    def test_when_page_url_is_empty__then_rejects_input(self) -> None:
+    def test_page_url_is_empty__then_rejects_input(self) -> None:
         with self.assertRaisesRegex(ValueError, "page_url must not be empty"):
             enumerate_web_page_pdfs("  ", http=_FakeHttp(""))
 

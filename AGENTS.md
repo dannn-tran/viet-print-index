@@ -181,7 +181,7 @@ rules, not requirements to maximize abstraction.
   deduplication, pagination, retries, resource ownership, and idempotency.
 - Name Python test methods in snake_case and keep the standard `test_` prefix.
   For scenario/outcome names, use
-  `test_when_<scenario>__then_<outcome>`; the test class should identify the
+  `test_<scenario>__then_<outcome>`; the test class should identify the
   system under test so each method does not repeat the function name.
 - Add a regression test whenever a boundary changes. Test the contract rather
   than private implementation details: variant dispatch, resource creation and
