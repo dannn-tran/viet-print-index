@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from vpi_jobs.common.config import (
     GcsTarget,
     LocalPdfSource,
+    LocalTarget,
     PipelineConfig,
     PublicationConfig,
 )
@@ -79,6 +80,43 @@ class OcrJobSubmissionServiceTests(unittest.TestCase):
                 state.asset_state(asset.key).event, "ocr_submission_started"
             )
 
+    def test_local_images_are_uploaded_to_temporary_gcs__then_submitted_by_uri(
+        self,
+    ) -> None:
+        asset = sample_image_asset()
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            image_path = root / asset.target_path
+            image_path.parent.mkdir(parents=True)
+            image_path.write_bytes(b"image")
+            config = sample_local_config(root)
+            state = PipelineState.open(root / "state.jsonl", config)
+            state.record(image_normalized(asset))
+            submitter = FakeOcrBatchSubmitter()
+            input_stager = FakeOcrInputStager()
+
+            result = OcrJobSubmissionService(
+                state,
+                config.ocr_submission,
+                submitter,
+                input_stager,
+            ).execute()
+
+            self.assertEqual(result.submitted, 1)
+            self.assertEqual(
+                input_stager.uploads,
+                [
+                    (
+                        image_path.resolve(),
+                        "gs://ocr-staging/vpi-ocr/inputs/images/page-1.png",
+                    )
+                ],
+            )
+            self.assertEqual(
+                submitter.calls[0]["image_uris"],
+                ("gs://ocr-staging/vpi-ocr/inputs/images/page-1.png",),
+            )
+
 
 class FakeOcrBatchSubmitter:
     def __init__(self, error: Exception | None = None) -> None:
@@ -127,6 +165,14 @@ class FakeOcrOutputReader:
         }
 
 
+class FakeOcrInputStager:
+    def __init__(self) -> None:
+        self.uploads: list[tuple[Path, str]] = []
+
+    def upload(self, source: Path, destination_uri: str) -> None:
+        self.uploads.append((source, destination_uri))
+
+
 def sample_gcs_config() -> PipelineConfig:
     return PipelineConfig(
         publication=PublicationConfig("pub", "Publication"),
@@ -141,4 +187,15 @@ def sample_gcs_config() -> PipelineConfig:
 def sample_image_asset() -> ImageAsset:
     return ImageAsset(
         "pub", "issue", "001", "https://example.test/001.jpg", "images/page-1.png"
+    )
+
+
+def sample_local_config(root: Path) -> PipelineConfig:
+    return PipelineConfig(
+        publication=PublicationConfig("pub", "Publication"),
+        target=LocalTarget(root=str(root), images_prefix="images"),
+        source=LocalPdfSource("."),
+        explode=ExplodeParams(),
+        ocr=OcrConfig(staging_project="project", staging_bucket="ocr-staging"),
+        config_toml="local-ocr-test",
     )

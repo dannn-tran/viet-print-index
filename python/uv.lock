@@ -8,10 +8,10 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "vpi-jobs",
     "vie-doc-cli",
-    "vpi-discovery",
     "vpi-contracts",
+    "vpi-discovery",
+    "vpi-jobs",
     "vpi-ocr",
 ]
 
@@ -585,34 +585,13 @@ wheels = [
 ]
 
 [[package]]
-name = "vpi-jobs"
-version = "0.1.0"
-source = { editable = "packages/vpi-jobs" }
-dependencies = [
-    { name = "google-api-core" },
-    { name = "google-cloud-storage" },
-    { name = "pymupdf" },
-    { name = "urllib3" },
-    { name = "vpi-contracts" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "google-api-core", specifier = ">=2.30.2" },
-    { name = "google-cloud-storage", specifier = ">=3.10.1" },
-    { name = "pymupdf", specifier = ">=1.25" },
-    { name = "urllib3", specifier = ">=2.0" },
-    { name = "vpi-contracts", editable = "packages/vpi-contracts" },
-]
-
-[[package]]
 name = "vie-doc-cli"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "typer" },
-    { name = "vpi-jobs" },
     { name = "vpi-contracts" },
+    { name = "vpi-jobs" },
     { name = "vpi-ocr" },
 ]
 
@@ -624,8 +603,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "typer" },
-    { name = "vpi-jobs", editable = "packages/vpi-jobs" },
     { name = "vpi-contracts", editable = "packages/vpi-contracts" },
+    { name = "vpi-jobs", editable = "packages/vpi-jobs" },
     { name = "vpi-ocr", editable = "packages/vpi-ocr" },
 ]
 
@@ -633,14 +612,37 @@ requires-dist = [
 dev = [{ name = "ruff", specifier = ">=0.12" }]
 
 [[package]]
+name = "vpi-contracts"
+version = "0.1.0"
+source = { editable = "packages/vpi-contracts" }
+
+[[package]]
 name = "vpi-discovery"
 version = "0.1.0"
 source = { editable = "packages/vpi-discovery" }
 
 [[package]]
-name = "vpi-contracts"
+name = "vpi-jobs"
 version = "0.1.0"
-source = { editable = "packages/vpi-contracts" }
+source = { editable = "packages/vpi-jobs" }
+dependencies = [
+    { name = "google-api-core" },
+    { name = "google-cloud-storage" },
+    { name = "pymupdf" },
+    { name = "urllib3" },
+    { name = "vpi-contracts" },
+    { name = "vpi-ocr" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "google-api-core", specifier = ">=2.30.2" },
+    { name = "google-cloud-storage", specifier = ">=3.10.1" },
+    { name = "pymupdf", specifier = ">=1.25" },
+    { name = "urllib3", specifier = ">=2.0" },
+    { name = "vpi-contracts", editable = "packages/vpi-contracts" },
+    { name = "vpi-ocr", editable = "packages/vpi-ocr" },
+]
 
 [[package]]
 name = "vpi-ocr"

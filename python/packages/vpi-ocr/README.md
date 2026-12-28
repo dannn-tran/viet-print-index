@@ -37,10 +37,11 @@ if isinstance(status, OperationCompleted):
 
 One submit call is one batch. Vision may write multiple raw JSON objects under
 the batch output prefix. The output prefix is not a local download destination.
-To copy or synchronize the completed batch to a local or external drive, the
-workflow can run a separate transfer step, for example with `gcloud storage
-rsync`, using the destination chosen by the user. This keeps local paths and
-file-transfer tooling out of the OCR package.
+To copy the completed batch to a local or external drive, the workflow runs a
+separate transfer step. The current `vpi-jobs` implementation downloads raw
+objects to a temporary staging directory with `gcloud storage cp`, then
+publishes them under their GCS object paths in the selected destination. This
+keeps local paths and file-transfer tooling out of the OCR package.
 
 `OperationStatus` is the union of `OperationPending`, `OperationCompleted`, and
 `OperationFailed`. A failed operation includes the provider error code and

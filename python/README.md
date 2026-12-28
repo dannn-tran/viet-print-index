@@ -41,26 +41,29 @@ settled target.
 `vpi-ocr` currently exposes `submit_batch()` and `get_operation_status()` as
 free functions that receive a caller-owned Vision client. Vision writes raw
 JSON to the supplied GCS prefix. GCS is intended as temporary staging; the
-durable archive is the user's local or external drive. The repo does not yet
-implement bulk GCS-to-local transfer. The planned job uses
-`gcloud storage rsync` for that separate step.
+durable archive is the user's local or external drive. `vie-pipeline ocr
+sync-output` copies completed JSON objects with `gcloud storage cp`, downloads
+them under a separate temporary staging directory, and publishes completed
+files under the durable OCR prefix in the requested local destination. For a
+local target, `[ocr] staging_project`, `staging_bucket`, and `staging_prefix`
+configure temporary Vision input and output. Existing local output files are
+skipped. GCS object cleanup is not automatic.
 
 ## Provisional job layout
 
-The `vpi-jobs` project has callable web-page and Veridian download templates.
-Veridian downloads record issue and page metadata in a local SQLite archive
-catalogue. The existing Scala SQLite/FTS database remains a separate,
-rebuildable OCR search index. Run-state and OCR template modules remain
-scaffolding.
+This workspace is focused on source discovery/download and OCR generation.
+Catalogue management and search indexing are a separate architectural concern
+and should be independently replaceable. `vpi-jobs` returns typed source and
+page metadata with download outcomes; it does not persist to an archive
+catalogue or depend on a search backend. Run-state and OCR template modules
+remain scaffolding.
 
 ```text
 packages/vpi-jobs/src/vpi_jobs/
   templates/
     download_only.py     # web-page PDF discovery → local download
-    download_veridian.py # Veridian issue/page discovery → local archive + catalogue
+    download_veridian.py # Veridian issue/page discovery → local download
     files_to_ocr.py       # discovery → preparation → OCR → output sync
-  archive/
-    catalogue.py          # local SQLite issue and archived-file metadata
   runs/
     models.py             # JobRun, StepRun, and status records
     service.py            # execute and resume a JobRun
@@ -69,6 +72,9 @@ packages/vpi-jobs/src/vpi_jobs/
   transfers/
     download.py           # explicit source URLs → local destination
     gcs_staging.py        # temporary Vision input/output staging
+  ocr/
+    output_storage.py    # GCS listing and gcloud upload/download for OCR staging
+    sync.py              # staged publication to local storage
 ```
 
 `run_download_only()` takes a source-page URL, destination directory, and
@@ -84,12 +90,11 @@ with the HTTP client, which clears partial temporary-file content before
 retrying. A concurrent writer may create the same final path between the last
 existence check and the rename.
 
-`run_download_veridian()` keeps issues grouped and writes pages under
-`<destination>/<publication_id>/issues/<issue_id>/pages/<page_id>.jpg`. It
-records issue and page metadata before downloading, then marks a page
-available with its byte size after publication. Issue identity is optional for
-general archive files; Veridian pages link to their issue because discovery
-provides that metadata.
+`run_download_veridian()` keeps issues grouped in its typed result and writes
+pages under `<destination>/<publication_id>/issues/<issue_id>/pages/<page_id>.jpg`.
+The durable catalogue and search system will own persistence and indexing of
+that metadata. The handoff format between the producer and catalogue is not
+settled yet.
 
 The job run will create and close concrete HTTP and Vision clients. The
 durable-state design is still open: a persisted finite-state snapshot may be

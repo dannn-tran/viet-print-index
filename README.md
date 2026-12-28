@@ -36,8 +36,16 @@ not settled. Existing `vie-pipeline` commands retain legacy pipeline/workflow
 terminology. The current `vpi-ocr` package provides free functions to submit
 Vision batches and retrieve operation status. The job run owns clients, durable
 state, and polling cadence. Vision writes raw JSON to the selected GCS
-prefix. The repository does not currently implement a bulk GCS-to-local sync;
-the planned transfer uses `gcloud storage rsync` as a separate job step.
+prefix. `ocr sync-output` copies completed raw JSON objects from that temporary
+prefix to an explicitly selected local destination. It downloads into a
+separate staging directory and publishes complete files under the configured
+durable OCR prefix. The transfer uses the installed `gcloud storage` CLI.
+
+The target responsibility boundary is narrower: this workspace handles source
+acquisition and OCR generation. Durable archive cataloguing and search/indexing
+will be designed as an independent, replaceable system. The existing Scala
+indexer remains here during the transition, but new `vpi-jobs` code should not
+depend on its SQLite/FTS implementation.
 
 | Toolchain | Responsibilities |
 |-----------|-----------------|
@@ -106,6 +114,7 @@ uv run --project python vie-pipeline source fetch <config-path>     # fetch orig
 uv run --project python vie-pipeline images normalize <config-path> # create presentation/OCR image assets
 uv run --project python vie-pipeline ocr submit-jobs <config-path>  # start asynchronous OCR jobs
 uv run --project python vie-pipeline ocr check-status <config-path> # report completed/pending OCR output
+uv run --project python vie-pipeline ocr sync-output <config-path> --destination <local-dir> # copy completed raw JSON locally
 ```
 
 ### Workflow contracts
@@ -168,10 +177,9 @@ their inputs or use separate state paths.
 
 ### Current target storage configuration
 
-The current `[target]` section selects where source, image, and OCR objects
-live. It supports GCS and local targets, but that is transitional: the target
-architecture treats local or external-drive storage as durable and GCS as
-temporary staging for Vision input and output. The local form is:
+The `[target]` section selects where source and prepared image files live. Use
+local storage for durable assets. For local OCR inputs, `[ocr]` selects the
+temporary GCS bucket that Vision can read and write:
 
 ```toml
 [target]
@@ -180,18 +188,25 @@ root = "out/cuu-quoc"
 pdf_prefix = "pdf"
 images_prefix = "images"
 ocr_output_prefix = "ocr"
+
+[ocr]
+staging_project = "my-project"
+staging_bucket = "temporary-vision-staging"
+staging_prefix = "vie-doc"
+language_hints = ["vi", "fr"]
 ```
 
-For GCS, use `type = "gcs"` with `project`, `bucket`, and the three prefixes.
-Google Vision batch OCR reads and writes GCS objects. The intended workflow
-will sync completed raw OCR output back to the selected local or external
-drive and may remove temporary GCS objects after verifying the transfer. The
-existing commands and index path have not yet been migrated to that direction.
+For the transitional GCS target, use `type = "gcs"` with `project`, `bucket`,
+and the three prefixes. With a local target, `ocr submit-jobs` uploads prepared
+images to the temporary input prefix, submits Vision, and writes outputs to a
+separate temporary prefix. `ocr sync-output --destination <local-dir>` copies
+completed raw JSON files under the configured local OCR prefix. GCS cleanup
+remains explicit; the command does not delete staged objects.
 
 An `ImageAsset` may be a page, spread, cover, or other scanned unit. Native
-images that need no correction remain at their original GCS object; PDF sources
-produce derived images. These image assets are the shared coordinate canvas for
-presentation and OCR overlays.
+images that need no correction remain at their original durable object; PDF
+sources produce derived images. These image assets are the shared coordinate
+canvas for presentation and OCR overlays.
 
 `images normalize` checks every image for likely inverted colours. Ambiguous
 images are retained unchanged and listed by `images review`; use `--inverted`
@@ -241,6 +256,7 @@ uv run --project python vie-pipeline images normalize sources/nlv-cuu-quoc.toml
 # Submit quickly, then check later. Neither command waits for long OCR work.
 uv run --project python vie-pipeline ocr submit-jobs sources/nlv-cuu-quoc.toml
 uv run --project python vie-pipeline ocr check-status sources/nlv-cuu-quoc.toml
+uv run --project python vie-pipeline ocr sync-output sources/nlv-cuu-quoc.toml --destination "/Volumes/Archive/doi-moi"
 
 # Inspect projected lifecycle and image-review state.
 uv run --project python vie-pipeline status sources/nlv-cuu-quoc.toml

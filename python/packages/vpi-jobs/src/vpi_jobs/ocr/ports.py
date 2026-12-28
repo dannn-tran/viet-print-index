@@ -1,6 +1,7 @@
 """Application-owned ports for OCR infrastructure."""
 
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Protocol
 
 
@@ -29,3 +30,9 @@ class OcrOutputReader(Protocol):
     def list_outputs(
         self, project_id: str, output_prefixes: Sequence[str]
     ) -> Mapping[str, Sequence[str]]: ...
+
+
+class OcrInputStager(Protocol):
+    """Capability for temporarily uploading a local OCR input image."""
+
+    def upload(self, source: Path, destination_uri: str) -> None: ...

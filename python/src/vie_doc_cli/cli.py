@@ -2,13 +2,14 @@
 
 from collections import Counter
 from pathlib import Path
+from tempfile import gettempdir
 from typing import Annotated, Optional
 
 import typer
-from vpi_ocr import GcsOcrOutputReader, open_vision_ocr_batch_submitter
+from google.cloud import vision
 
 from vpi_jobs.common.logging import configure_logging
-from vpi_jobs.common.models import GcsTarget
+from vpi_jobs.common.models import LocalTarget
 from vpi_jobs.ledger.events import image_inverted, source_inverted
 from vpi_jobs.state import PipelineState
 from vpi_contracts.assets import ImageAsset
@@ -26,6 +27,10 @@ from vpi_jobs.images.normalize import (
     NormalizationSelection,
 )
 from vpi_jobs.ocr.service import OcrJobSubmissionService, OcrStatusService
+from vpi_jobs.ocr.output_storage import open_gcs_ocr_storage
+from vpi_jobs.ocr.config import resolve_staging_location
+from vpi_jobs.ocr.sync import OcrOutputSyncService
+from vpi_jobs.ocr.vision import VisionOcrBatchSubmitter
 
 configure_logging()
 app = typer.Typer(help="Viet Print Index source-to-OCR pipeline")
@@ -218,15 +223,26 @@ def ocr_submit_jobs(
 ) -> None:
     """Submit OCR jobs for normalized image assets without waiting."""
     state, state_path = _open_run(config_path, state_path)
-    target = state.configuration.ocr_submission.target
-    if not isinstance(target, GcsTarget):
-        raise ValueError("OCR requires target.type = 'gcs'")
-    with open_vision_ocr_batch_submitter(target.project) as submitter:
-        summary = OcrJobSubmissionService(
-            state,
-            state.configuration.ocr_submission,
-            submitter,
-        ).execute(max_items=max_items)
+    config = state.configuration
+    staging = resolve_staging_location(config.target, config.ocr)
+    client = vision.ImageAnnotatorClient()
+    try:
+        if isinstance(config.target, LocalTarget):
+            with open_gcs_ocr_storage(staging.project) as input_stager:
+                summary = OcrJobSubmissionService(
+                    state,
+                    config.ocr_submission,
+                    VisionOcrBatchSubmitter(client),
+                    input_stager,
+                ).execute(max_items=max_items)
+        else:
+            summary = OcrJobSubmissionService(
+                state,
+                config.ocr_submission,
+                VisionOcrBatchSubmitter(client),
+            ).execute(max_items=max_items)
+    finally:
+        client.transport.close()
     print(f"Submitted   : {summary.submitted} images")
     print(f"State file  : {state_path}")
 
@@ -238,9 +254,46 @@ def ocr_check_status(
 ) -> None:
     """Report whether submitted OCR jobs have result files in GCS."""
     state, state_path = _open_run(config_path, state_path)
-    summary = OcrStatusService(
-        state, state.configuration.ocr_status, GcsOcrOutputReader()
-    ).execute()
+    staging = resolve_staging_location(
+        state.configuration.target, state.configuration.ocr
+    )
+    with open_gcs_ocr_storage(staging.project) as storage:
+        summary = OcrStatusService(
+            state, state.configuration.ocr_status, storage
+        ).execute()
     print(f"Completed   : {summary.completed} images")
     print(f"Pending     : {summary.pending} images")
+    print(f"State file  : {state_path}")
+
+
+@ocr_app.command("sync-output")
+def ocr_sync_output(
+    config_path: _ConfigPath,
+    destination: Annotated[
+        Path, typer.Option(help="Local directory for raw OCR output JSON files")
+    ],
+    staging_directory: Annotated[
+        Path,
+        typer.Option(
+            help="Separate temporary directory used while downloading OCR output"
+        ),
+    ] = Path(gettempdir()) / "vpi-ocr-staging",
+    state_path: _StatePath = None,
+) -> None:
+    """Copy completed raw OCR output from temporary GCS staging to local storage."""
+    state, state_path = _open_run(config_path, state_path)
+    staging = resolve_staging_location(
+        state.configuration.target, state.configuration.ocr
+    )
+    with open_gcs_ocr_storage(staging.project) as storage:
+        summary = OcrOutputSyncService(
+            state,
+            staging,
+            destination,
+            staging_directory,
+            storage,
+        ).execute()
+    print(f"Downloaded  : {summary.downloaded} raw OCR files")
+    print(f"Already present: {summary.already_present} raw OCR files")
+    print(f"Destination : {destination}")
     print(f"State file  : {state_path}")

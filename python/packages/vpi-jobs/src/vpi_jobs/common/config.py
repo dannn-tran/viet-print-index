@@ -67,7 +67,7 @@ class PipelineConfig:
 
     @property
     def ocr_status(self) -> "OcrStatusSettings":
-        return OcrStatusSettings(self.target)
+        return OcrStatusSettings(self.target, self.ocr)
 
     @property
     def image_calibration(self) -> "ImageCalibrationSettings":
@@ -114,20 +114,33 @@ def _parse_target(raw: Mapping[str, object]) -> TargetStorage:
                 project=_required_string(raw, "project", "target"),
                 bucket=_required_string(raw, "bucket", "target"),
                 pdf_prefix=_required_string(raw, "pdf_prefix", "target").rstrip("/"),
-                images_prefix=_required_string(raw, "images_prefix", "target").rstrip("/"),
-                ocr_output_prefix=_required_string(raw, "ocr_output_prefix", "target").rstrip("/"),
+                images_prefix=_required_string(raw, "images_prefix", "target").rstrip(
+                    "/"
+                ),
+                ocr_output_prefix=_required_string(
+                    raw, "ocr_output_prefix", "target"
+                ).rstrip("/"),
             )
         case "local":
             return LocalTarget(
                 root=_optional_string(raw.get("root"), "target.root") or ".",
-                pdf_prefix=_optional_string(raw.get("pdf_prefix"), "target.pdf_prefix") or "pdf",
-                images_prefix=_optional_string(raw.get("images_prefix"), "target.images_prefix") or "images",
+                pdf_prefix=_optional_string(raw.get("pdf_prefix"), "target.pdf_prefix")
+                or "pdf",
+                images_prefix=_optional_string(
+                    raw.get("images_prefix"), "target.images_prefix"
+                )
+                or "images",
                 ocr_output_prefix=(
-                    _optional_string(raw.get("ocr_output_prefix"), "target.ocr_output_prefix") or "ocr"
+                    _optional_string(
+                        raw.get("ocr_output_prefix"), "target.ocr_output_prefix"
+                    )
+                    or "ocr"
                 ),
             )
         case _:
-            raise ValueError(f"Unknown target.type: {target_type!r}; expected 'gcs' or 'local'")
+            raise ValueError(
+                f"Unknown target.type: {target_type!r}; expected 'gcs' or 'local'"
+            )
 
 
 def _parse_source(raw: Mapping[str, object]) -> SourceConfig:
@@ -143,18 +156,23 @@ def _parse_source(raw: Mapping[str, object]) -> SourceConfig:
                 to_date=_parse_required_date(raw, "to_date"),
             )
         case "web_page":
-            return WebPagePdfSource(page_url=_required_string(raw, "page_url", "source"))
+            return WebPagePdfSource(
+                page_url=_required_string(raw, "page_url", "source")
+            )
         case "url_sequence":
             return UrlSequencePdfSource(
                 base_url=_required_string(raw, "base_url", "source"),
-                pattern=_optional_string(raw.get("pattern"), "source.pattern") or "{}.pdf",
+                pattern=_optional_string(raw.get("pattern"), "source.pattern")
+                or "{}.pdf",
                 issue_range=_parse_issue_range(raw.get("range")),
                 extra_urls=_parse_strings(raw.get("urls", ()), "urls"),
             )
         case "url_list":
             return UrlListPdfSource(urls=_parse_strings(raw.get("urls", ()), "urls"))
         case "local_dir":
-            return LocalPdfSource(path=_optional_string(raw.get("path"), "source.path") or ".")
+            return LocalPdfSource(
+                path=_optional_string(raw.get("path"), "source.path") or "."
+            )
         case _:
             raise ValueError(f"Unknown source.type: {source_type!r}")
 
@@ -162,33 +180,57 @@ def _parse_source(raw: Mapping[str, object]) -> SourceConfig:
 def _parse_explode(raw: Mapping[str, object]) -> ExplodeParams:
     return ExplodeParams(
         negate_png=_parse_bool(raw.get("negate_png", False), "explode.negate_png"),
-        preserve_crop=_parse_bool(raw.get("preserve_crop", False), "explode.preserve_crop"),
-        preserve_orientation=_parse_bool(raw.get("preserve_orientation", False), "explode.preserve_orientation"),
-        no_annotations=_parse_bool(raw.get("no_annotations", False), "explode.no_annotations"),
+        preserve_crop=_parse_bool(
+            raw.get("preserve_crop", False), "explode.preserve_crop"
+        ),
+        preserve_orientation=_parse_bool(
+            raw.get("preserve_orientation", False), "explode.preserve_orientation"
+        ),
+        no_annotations=_parse_bool(
+            raw.get("no_annotations", False), "explode.no_annotations"
+        ),
         no_text=_parse_bool(raw.get("no_text", False), "explode.no_text"),
         dpi=_parse_int(raw.get("dpi", 300), "explode.dpi"),
     )
 
 
 def _parse_ocr(raw: Mapping[str, object]) -> OcrConfig:
-    return OcrConfig(language_hints=_parse_strings(raw.get("language_hints", ()), "ocr.language_hints"))
+    staging_prefix = _optional_string(raw.get("staging_prefix"), "ocr.staging_prefix")
+    return OcrConfig(
+        language_hints=_parse_strings(
+            raw.get("language_hints", ()), "ocr.language_hints"
+        ),
+        staging_project=_optional_string(
+            raw.get("staging_project"), "ocr.staging_project"
+        ),
+        staging_bucket=_optional_string(
+            raw.get("staging_bucket"), "ocr.staging_bucket"
+        ),
+        staging_prefix="vpi-ocr" if staging_prefix is None else staging_prefix,
+    )
 
 
 def _parse_http_requests(raw: Mapping[str, object]) -> HttpRequestConfig:
     return HttpRequestConfig(
         max_concurrent_requests=_parse_int(
-            raw.get("max_concurrent_requests", 4), "http_requests.max_concurrent_requests"
+            raw.get("max_concurrent_requests", 4),
+            "http_requests.max_concurrent_requests",
         ),
         min_interval_seconds=_parse_float(
             raw.get("min_interval_seconds", 0.0), "http_requests.min_interval_seconds"
         ),
-        max_attempts=_parse_int(raw.get("max_attempts", 5), "http_requests.max_attempts"),
-        backoff_factor=_parse_float(raw.get("backoff_factor", 1.0), "http_requests.backoff_factor"),
+        max_attempts=_parse_int(
+            raw.get("max_attempts", 5), "http_requests.max_attempts"
+        ),
+        backoff_factor=_parse_float(
+            raw.get("backoff_factor", 1.0), "http_requests.backoff_factor"
+        ),
         backoff_max_seconds=_parse_float(
             raw.get("backoff_max_seconds", 30.0), "http_requests.backoff_max_seconds"
         ),
         backoff_jitter_seconds=_parse_float(
-            raw.get("backoff_jitter_seconds", 0.5), "http_requests.backoff_jitter_seconds"
+            raw.get("backoff_jitter_seconds", 0.5),
+            "http_requests.backoff_jitter_seconds",
         ),
     )
 
@@ -247,7 +289,13 @@ def _parse_float(value: object, field: str) -> float:
 
 
 def _parse_issue_range(value: object | None) -> tuple[int, int]:
-    if not isinstance(value, list) or len(value) != 2 or not all(isinstance(item, int) and not isinstance(item, bool) for item in value):
+    if (
+        not isinstance(value, list)
+        or len(value) != 2
+        or not all(
+            isinstance(item, int) and not isinstance(item, bool) for item in value
+        )
+    ):
         raise ValueError("source.range must be a two-item integer array")
     start, end = value
     if start > end:
@@ -277,7 +325,10 @@ def _parse_required_date(raw: Mapping[str, object], field: str) -> date:
 
 
 def _validate_config(config: PipelineConfig) -> None:
-    if isinstance(config.source, VeridianSource) and config.source.from_date > config.source.to_date:
+    if (
+        isinstance(config.source, VeridianSource)
+        and config.source.from_date > config.source.to_date
+    ):
         raise ValueError("source.from_date must not be after source.to_date")
     if config.http_requests.max_concurrent_requests < 1:
         raise ValueError("http_requests.max_concurrent_requests must be at least one")
