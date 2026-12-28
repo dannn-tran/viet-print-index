@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from datetime import date
 
-from vie_doc_pipeline.common.config import (
+from vpi_jobs.common.config import (
     GcsTarget,
     LocalTarget,
     PipelineConfig,
@@ -18,9 +18,9 @@ from vie_doc_pipeline.common.config import (
     _validate_config,
     load_config,
 )
-from vie_doc_pipeline.images.config import ExplodeParams
-from vie_doc_pipeline.ocr.config import OcrConfig
-from vie_doc_pipeline.sources.config import HttpRequestConfig
+from vpi_jobs.images.config import ExplodeParams
+from vpi_jobs.ocr.config import OcrConfig
+from vpi_jobs.sources.config import HttpRequestConfig
 
 
 class PipelineConfigTest(unittest.TestCase):
@@ -61,7 +61,7 @@ class PipelineConfigTest(unittest.TestCase):
         )
 
     def test_loaded_config_carries_exact_toml(self) -> None:
-        config_path = Path("sources/nlv-cuu-quoc.toml")
+        config_path = Path(__file__).resolve().parents[3] / "sources/nlv-cuu-quoc.toml"
         config = load_config(config_path)
         toml_text = config_path.read_bytes().decode("utf-8")
 

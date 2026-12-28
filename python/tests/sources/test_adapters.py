@@ -3,18 +3,18 @@ from itertools import islice
 import unittest
 from unittest.mock import patch
 
-from vie_doc_pipeline.common.config import (
+from vpi_jobs.common.config import (
     GcsTarget,
     PipelineConfig,
     PublicationConfig,
     UrlSequencePdfSource,
     VeridianSource,
 )
-from vie_doc_pipeline.images.config import ExplodeParams
-from vie_doc_pipeline.http import HttpClientFactory, _encode_url
-from vie_doc_pipeline.ocr.config import OcrConfig
-from vie_doc_pipeline.sources.config import HttpRequestConfig
-from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
+from vpi_jobs.images.config import ExplodeParams
+from vpi_jobs.http import HttpClientFactory, _encode_url
+from vpi_jobs.ocr.config import OcrConfig
+from vpi_jobs.sources.config import HttpRequestConfig
+from vpi_jobs.sources.factory import SourceItemProviderFactory
 
 
 class SourceAdapterTest(unittest.TestCase):
@@ -22,8 +22,8 @@ class SourceAdapterTest(unittest.TestCase):
         http = _FakeHttpClient()
         policy = HttpRequestConfig()
 
-        with patch("vie_doc_pipeline.http.HttpClient", return_value=http) as open_http, \
-             patch("vie_doc_pipeline.http._create_transport") as open_transport:
+        with patch("vpi_jobs.http.HttpClient", return_value=http) as open_http, \
+             patch("vpi_jobs.http._create_transport") as open_transport:
             with HttpClientFactory(policy) as http_client_factory:
                 self.assertIs(http_client_factory.get_client(), http_client_factory.get_client())
 
@@ -91,8 +91,8 @@ class SourceAdapterTest(unittest.TestCase):
         )
         http = _FakeHttpClient()
 
-        with patch("vie_doc_pipeline.http.HttpClient", return_value=http) as open_http, \
-             patch("vie_doc_pipeline.http._create_transport") as open_transport:
+        with patch("vpi_jobs.http.HttpClient", return_value=http) as open_http, \
+             patch("vpi_jobs.http._create_transport") as open_transport:
             with HttpClientFactory(config.http_requests) as http_client_factory:
                 source_item_provider = SourceItemProviderFactory(
                     config.source, http_client_factory

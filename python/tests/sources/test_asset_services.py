@@ -5,10 +5,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from vie_doc_pipeline.ledger.events import source_discovered, source_fetched
-from vie_doc_pipeline.state import PipelineState
+from vpi_jobs.ledger.events import source_discovered, source_fetched
+from vpi_jobs.state import PipelineState
 from vpi_contracts.assets import ImageAsset
-from vie_doc_pipeline.common.config import (
+from vpi_jobs.common.config import (
     GcsTarget,
     PipelineConfig,
     PublicationConfig,
@@ -16,11 +16,11 @@ from vie_doc_pipeline.common.config import (
     VeridianSource,
     WebPagePdfSource,
 )
-from vie_doc_pipeline.images.config import ExplodeParams
-from vie_doc_pipeline.ocr.config import OcrConfig
-from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
-from vie_doc_pipeline.sources.discover import SourceAssetDiscoveryService, SourceItemAssetMapper
-from vie_doc_pipeline.images.normalize import ImageNormalizationService
+from vpi_jobs.images.config import ExplodeParams
+from vpi_jobs.ocr.config import OcrConfig
+from vpi_jobs.sources.factory import SourceItemProviderFactory
+from vpi_jobs.sources.discover import SourceAssetDiscoveryService, SourceItemAssetMapper
+from vpi_jobs.images.normalize import ImageNormalizationService
 
 
 class AssetDiscoveryTest(unittest.TestCase):
@@ -70,8 +70,8 @@ class AssetDiscoveryTest(unittest.TestCase):
             state.record(source_fetched(asset, checksum="checksum", size_bytes=10))
             store = _FakeTargetStore()
 
-            with patch("vie_doc_pipeline.images.normalize.open_target_store", return_value=nullcontext(store)), \
-                 patch("vie_doc_pipeline.images.normalize.check_inversion") as check:
+            with patch("vpi_jobs.images.normalize.open_target_store", return_value=nullcontext(store)), \
+                 patch("vpi_jobs.images.normalize.check_inversion") as check:
                 check.return_value = Mock(inverted=False, needs_review=False)
                 summary = ImageNormalizationService(state, config.image_normalization).execute()
 

@@ -4,11 +4,11 @@ from google.api_core import exceptions as google_exceptions
 import typer
 from vie_doc_cli.cli import _normalization_selection
 from vpi_contracts.assets import PdfAsset
-from vie_doc_pipeline.ledger.events import failed, source_fetched
-from vie_doc_pipeline.http import HttpStatusError, TransientHttpError
-from vie_doc_pipeline.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _classify_failure, _summarize_fetches
-from vie_doc_pipeline.images.normalize import _summarize_normalization
-from vie_doc_pipeline.images.normalize import AllNormalizationCandidates, ImageNormalizationCandidates, NormalizationSummary, SourceNormalizationCandidates
+from vpi_jobs.ledger.events import failed, source_fetched
+from vpi_jobs.http import HttpStatusError, TransientHttpError
+from vpi_jobs.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _classify_failure, _summarize_fetches
+from vpi_jobs.images.normalize import _summarize_normalization
+from vpi_jobs.images.normalize import AllNormalizationCandidates, ImageNormalizationCandidates, NormalizationSummary, SourceNormalizationCandidates
 
 
 class WorkflowResultTest(unittest.TestCase):

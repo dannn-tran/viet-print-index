@@ -3,17 +3,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from vie_doc_pipeline.common.config import (
+from vpi_jobs.common.config import (
     GcsTarget,
     LocalPdfSource,
     PipelineConfig,
     PublicationConfig,
 )
-from vie_doc_pipeline.images.config import ExplodeParams
-from vie_doc_pipeline.ledger.events import ocr_job_submitted, source_discovered
-from vie_doc_pipeline.ocr.config import OcrConfig
-from vie_doc_pipeline.ocr.service import OcrStatusService
-from vie_doc_pipeline.state import PipelineState
+from vpi_jobs.images.config import ExplodeParams
+from vpi_jobs.ledger.events import ocr_job_submitted, source_discovered
+from vpi_jobs.ocr.config import OcrConfig
+from vpi_jobs.ocr.service import OcrStatusService
+from vpi_jobs.state import PipelineState
 from vpi_contracts.assets import ImageAsset
 
 

@@ -5,7 +5,7 @@ requires-python = ">=3.13"
 dependencies = [
     "typer",
     "vpi-ocr",
-    "vie-doc-application",
+    "vpi-jobs",
     "vpi-contracts",
 ]
 
@@ -19,12 +19,12 @@ package = true
 
 [tool.uv.sources]
 vpi-ocr = { workspace = true }
-vie-doc-application = { workspace = true }
+vpi-jobs = { workspace = true }
 vpi-contracts = { workspace = true }
 
 [tool.uv.workspace]
 members = [
-    "packages/vie-doc-application",
+    "packages/vpi-jobs",
     "packages/vpi-discovery",
     "packages/vpi-contracts",
     "packages/vpi-ocr",

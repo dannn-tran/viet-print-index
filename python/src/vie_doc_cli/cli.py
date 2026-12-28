@@ -7,25 +7,25 @@ from typing import Annotated, Optional
 import typer
 from vpi_ocr import GcsOcrOutputReader, open_vision_ocr_batch_submitter
 
-from vie_doc_pipeline.common.logging import configure_logging
-from vie_doc_pipeline.common.models import GcsTarget
-from vie_doc_pipeline.ledger.events import image_inverted, source_inverted
-from vie_doc_pipeline.state import PipelineState
+from vpi_jobs.common.logging import configure_logging
+from vpi_jobs.common.models import GcsTarget
+from vpi_jobs.ledger.events import image_inverted, source_inverted
+from vpi_jobs.state import PipelineState
 from vpi_contracts.assets import ImageAsset
-from vie_doc_pipeline.common.config import load_config
-from vie_doc_pipeline.images.calibration import run_image_calibration
-from vie_doc_pipeline.sources.discover import SourceAssetDiscoveryService
-from vie_doc_pipeline.sources.fetch import SourceAssetFetchService
-from vie_doc_pipeline.sources.factory import SourceItemProviderFactory
-from vie_doc_pipeline.http import HttpClientFactory
-from vie_doc_pipeline.images.normalize import (
+from vpi_jobs.common.config import load_config
+from vpi_jobs.images.calibration import run_image_calibration
+from vpi_jobs.sources.discover import SourceAssetDiscoveryService
+from vpi_jobs.sources.fetch import SourceAssetFetchService
+from vpi_jobs.sources.factory import SourceItemProviderFactory
+from vpi_jobs.http import HttpClientFactory
+from vpi_jobs.images.normalize import (
     AllNormalizationCandidates,
     ImageNormalizationService,
     ImageNormalizationCandidates,
     SourceNormalizationCandidates,
     NormalizationSelection,
 )
-from vie_doc_pipeline.ocr.service import OcrJobSubmissionService, OcrStatusService
+from vpi_jobs.ocr.service import OcrJobSubmissionService, OcrStatusService
 
 configure_logging()
 app = typer.Typer(help="Viet Print Index source-to-OCR pipeline")

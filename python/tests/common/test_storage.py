@@ -1,8 +1,8 @@
 import tempfile
 import unittest
 
-from vie_doc_pipeline.common.config import LocalTarget
-from vie_doc_pipeline.common.storage import LocalTargetStore
+from vpi_jobs.common.config import LocalTarget
+from vpi_jobs.common.storage import LocalTargetStore
 
 
 class LocalTargetStoreTest(unittest.TestCase):

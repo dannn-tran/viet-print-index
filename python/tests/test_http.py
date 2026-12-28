@@ -1,7 +1,12 @@
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
+import tempfile
 import unittest
 from unittest.mock import Mock
 
-from vie_doc_pipeline.http import (
+import urllib3
+
+from vpi_jobs.http import (
     HttpClient,
     RetryPolicyFactory,
     ThreadSafeRequestStartScheduler,
@@ -59,3 +64,111 @@ class RequestSchedulerTest(unittest.TestCase):
         transport.request.assert_called_once()
         scheduler.wait_for_start.assert_called_once_with()
         response.release_conn.assert_called_once_with()
+
+    def test_streaming_download_writes_chunks_to_supplied_file(self) -> None:
+        response = Mock(status=200, headers={})
+        response.stream.return_value = iter((b"first", b" second"))
+        transport = Mock()
+        transport.request.return_value = response
+        client = HttpClient(
+            retry_policy_factory=RetryPolicyFactory(
+                max_attempts=1,
+                backoff_factor=0.0,
+                backoff_max_seconds=0.0,
+                backoff_jitter_seconds=0.0,
+            ),
+            transport=transport,
+            scheduler=Mock(),
+        )
+
+        with tempfile.TemporaryFile() as output:
+            size_bytes = client.fetch_to("https://example.test/asset.pdf", output)
+            output.seek(0)
+            data = output.read()
+
+        self.assertEqual(b"first second", data)
+        self.assertEqual(len(data), size_bytes)
+        transport.request.assert_called_once_with(
+            "GET", "https://example.test/asset.pdf", retries=False, preload_content=False
+        )
+        response.release_conn.assert_called_once_with()
+
+    def test_streaming_download_clears_partial_data_before_retry(self) -> None:
+        first_response = Mock(status=200, headers={})
+
+        def fail_after_chunk():
+            yield b"incomplete"
+            raise urllib3.exceptions.ProtocolError("connection reset")
+
+        first_response.stream.return_value = fail_after_chunk()
+        second_response = Mock(status=200, headers={})
+        second_response.stream.return_value = iter((b"complete",))
+        transport = Mock()
+        transport.request.side_effect = (first_response, second_response)
+        client = HttpClient(
+            retry_policy_factory=RetryPolicyFactory(
+                max_attempts=2,
+                backoff_factor=0.0,
+                backoff_max_seconds=0.0,
+                backoff_jitter_seconds=0.0,
+            ),
+            transport=transport,
+            scheduler=Mock(),
+        )
+
+        with tempfile.TemporaryFile() as output:
+            size_bytes = client.fetch_to("https://example.test/asset.pdf", output)
+            output.seek(0)
+            data = output.read()
+
+        self.assertEqual(b"complete", data)
+        self.assertEqual(len(data), size_bytes)
+        self.assertEqual(2, transport.request.call_count)
+        first_response.release_conn.assert_called_once_with()
+        second_response.release_conn.assert_called_once_with()
+
+
+class HttpClientStreamingIntegrationTest(unittest.TestCase):
+    def test_when_local_server_sends_asset__then_streams_response_to_file(self) -> None:
+        body = b"first chunk\nsecond chunk\n"
+
+        class AssetHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format: str, *args: object) -> None:
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), AssetHandler)
+        server_thread = threading.Thread(target=server.serve_forever)
+        server_thread.start()
+        transport = urllib3.PoolManager(timeout=urllib3.Timeout(total=2.0))
+        client = HttpClient(
+            retry_policy_factory=RetryPolicyFactory(
+                max_attempts=1,
+                backoff_factor=0.0,
+                backoff_max_seconds=0.0,
+                backoff_jitter_seconds=0.0,
+            ),
+            transport=transport,
+            scheduler=ThreadSafeRequestStartScheduler(0.0),
+        )
+
+        try:
+            with tempfile.TemporaryFile() as output:
+                size_bytes = client.fetch_to(
+                    f"http://127.0.0.1:{server.server_port}/asset.pdf", output
+                )
+                output.seek(0)
+                downloaded = output.read()
+        finally:
+            client.close()
+            server.shutdown()
+            server.server_close()
+            server_thread.join()
+
+        self.assertEqual(body, downloaded)
+        self.assertEqual(len(body), size_bytes)

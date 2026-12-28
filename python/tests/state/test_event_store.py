@@ -4,9 +4,9 @@ import unittest
 from pathlib import Path
 
 from vpi_contracts.assets import ImageAsset
-from vie_doc_pipeline.ledger.events import image_normalized, source_discovered
-from vie_doc_pipeline.state import PipelineState
-from vie_doc_pipeline.ledger.store import EventStore
+from vpi_jobs.ledger.events import image_normalized, source_discovered
+from vpi_jobs.state import PipelineState
+from vpi_jobs.ledger.store import EventStore
 from support import sample_pipeline_config
 
 

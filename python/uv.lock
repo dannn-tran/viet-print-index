@@ -8,7 +8,7 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "vie-doc-application",
+    "vpi-jobs",
     "vie-doc-cli",
     "vpi-discovery",
     "vpi-contracts",
@@ -585,9 +585,9 @@ wheels = [
 ]
 
 [[package]]
-name = "vie-doc-application"
+name = "vpi-jobs"
 version = "0.1.0"
-source = { editable = "packages/vie-doc-application" }
+source = { editable = "packages/vpi-jobs" }
 dependencies = [
     { name = "google-api-core" },
     { name = "google-cloud-storage" },
@@ -611,7 +611,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "typer" },
-    { name = "vie-doc-application" },
+    { name = "vpi-jobs" },
     { name = "vpi-contracts" },
     { name = "vpi-ocr" },
 ]
@@ -624,7 +624,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "typer" },
-    { name = "vie-doc-application", editable = "packages/vie-doc-application" },
+    { name = "vpi-jobs", editable = "packages/vpi-jobs" },
     { name = "vpi-contracts", editable = "packages/vpi-contracts" },
     { name = "vpi-ocr", editable = "packages/vpi-ocr" },
 ]

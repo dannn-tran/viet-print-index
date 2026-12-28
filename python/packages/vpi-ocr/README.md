@@ -5,6 +5,10 @@ current status of Vision long-running operations. Vision writes its raw JSON
 responses to the GCS prefix provided at submission. The package does not
 download, parse, or synchronize those files.
 
+In the intended workflow, GCS is temporary staging for Vision. The caller
+keeps the durable OCR archive on the selected local or external drive and
+owns synchronization and staging cleanup after verifying the transfer.
+
 ## Operations
 
 | Operation | Input | Result |

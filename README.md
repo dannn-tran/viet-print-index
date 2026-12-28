@@ -24,16 +24,20 @@ Full-text search and browse over historical Vietnamese periodicals, powered by G
                                             vpi view ──► local cache ──► open image
 ```
 
-Two toolchains, one contract. The configured target is the durable store and the
-handoff point between them; production runs normally use GCS.
+Two toolchains, one contract. The current commands still treat the configured
+target as durable storage and commonly use GCS. The redesign direction is to
+keep original assets, prepared images, and OCR output on the user's local or
+external drive. GCS is temporary staging required by batch Vision; completed
+raw OCR output should be synchronized back to the selected local destination.
 
-The Python workspace is being redesigned around focused capabilities and
-composable workflows; its final project boundaries and command surface are not
-settled. The current `vpi-ocr` package provides free functions to submit Vision
-batches and retrieve operation status. The calling workflow owns clients,
-durable state, and polling cadence. Vision writes raw JSON to the selected GCS
-prefix. Moving those files to a local or external drive is a separate workflow
-step, currently intended to use `gcloud storage rsync`.
+The Python workspace is being redesigned around focused capabilities, job
+templates, and job runs; its final project boundaries and command surface are
+not settled. Existing `vie-pipeline` commands retain legacy pipeline/workflow
+terminology. The current `vpi-ocr` package provides free functions to submit
+Vision batches and retrieve operation status. The job run owns clients, durable
+state, and polling cadence. Vision writes raw JSON to the selected GCS
+prefix. The repository does not currently implement a bulk GCS-to-local sync;
+the planned transfer uses `gcloud storage rsync` as a separate job step.
 
 | Toolchain | Responsibilities |
 |-----------|-----------------|
@@ -162,11 +166,12 @@ records results centrally. The event-store lock protects atomic appends; it is
 not a cross-process task-claiming mechanism. Concurrent commands must partition
 their inputs or use separate state paths.
 
-### Target storage
+### Current target storage configuration
 
-The `[target]` section selects where source, image, and OCR objects live. GCS
-is the production target; a local target is useful for previews and offline
-development:
+The current `[target]` section selects where source, image, and OCR objects
+live. It supports GCS and local targets, but that is transitional: the target
+architecture treats local or external-drive storage as durable and GCS as
+temporary staging for Vision input and output. The local form is:
 
 ```toml
 [target]
@@ -178,8 +183,10 @@ ocr_output_prefix = "ocr"
 ```
 
 For GCS, use `type = "gcs"` with `project`, `bucket`, and the three prefixes.
-OCR submission requires a GCS target because Google Vision batch OCR reads and
-writes GCS objects.
+Google Vision batch OCR reads and writes GCS objects. The intended workflow
+will sync completed raw OCR output back to the selected local or external
+drive and may remove temporary GCS objects after verifying the transfer. The
+existing commands and index path have not yet been migrated to that direction.
 
 An `ImageAsset` may be a page, spread, cover, or other scanned unit. Native
 images that need no correction remain at their original GCS object; PDF sources

@@ -1,6 +1,6 @@
-from vie_doc_pipeline.common.config import LocalPdfSource, LocalTarget, PipelineConfig, PublicationConfig
-from vie_doc_pipeline.images.config import ExplodeParams
-from vie_doc_pipeline.ocr.config import OcrConfig
+from vpi_jobs.common.config import LocalPdfSource, LocalTarget, PipelineConfig, PublicationConfig
+from vpi_jobs.images.config import ExplodeParams
+from vpi_jobs.ocr.config import OcrConfig
 
 
 def sample_pipeline_config(config_toml: str = "test-config") -> PipelineConfig:
