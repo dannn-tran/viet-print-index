@@ -24,10 +24,10 @@ class SubmitBatchTests(unittest.TestCase):
         )
 
         result = submit_batch(
-            client,
             ("gs://bucket/images/page-1.png", "gs://bucket/images/page-2.png"),
             gcs_output_prefix="gs://bucket/ocr/run-1/batch-0/",
             language_hints=("vi",),
+            client=client,
         )
 
         self.assertEqual(
@@ -50,7 +50,11 @@ class SubmitBatchTests(unittest.TestCase):
         client = Mock()
 
         with self.assertRaisesRegex(ValueError, "image_uris"):
-            submit_batch(client, (), gcs_output_prefix="gs://bucket/ocr/run-1/")
+            submit_batch(
+                (),
+                gcs_output_prefix="gs://bucket/ocr/run-1/",
+                client=client,
+            )
 
         client.async_batch_annotate_images.assert_not_called()
 
@@ -60,7 +64,11 @@ class SubmitBatchTests(unittest.TestCase):
         client = Mock()
 
         with self.assertRaisesRegex(ValueError, "gcs_output_prefix"):
-            submit_batch(client, ("gs://bucket/page.png",), gcs_output_prefix="")
+            submit_batch(
+                ("gs://bucket/page.png",),
+                gcs_output_prefix="",
+                client=client,
+            )
 
         client.async_batch_annotate_images.assert_not_called()
 
@@ -70,7 +78,7 @@ class GetOperationStatusTests(unittest.TestCase):
         client = Mock()
         client.get_operation.return_value = operations_pb2.Operation(done=False)
 
-        result = get_operation_status(client, "projects/p/operations/op-1")
+        result = get_operation_status("projects/p/operations/op-1", client=client)
 
         self.assertEqual(result, OperationPending("projects/p/operations/op-1"))
         client.get_operation.assert_called_once_with(
@@ -81,7 +89,7 @@ class GetOperationStatusTests(unittest.TestCase):
         client = Mock()
         client.get_operation.return_value = operations_pb2.Operation(done=True)
 
-        result = get_operation_status(client, "projects/p/operations/op-1")
+        result = get_operation_status("projects/p/operations/op-1", client=client)
 
         self.assertEqual(result, OperationCompleted("projects/p/operations/op-1"))
 
@@ -94,7 +102,7 @@ class GetOperationStatusTests(unittest.TestCase):
         client = Mock()
         client.get_operation.return_value = operation
 
-        result = get_operation_status(client, "projects/p/operations/op-1")
+        result = get_operation_status("projects/p/operations/op-1", client=client)
 
         self.assertEqual(
             result,
@@ -107,6 +115,6 @@ class GetOperationStatusTests(unittest.TestCase):
         client = Mock()
 
         with self.assertRaisesRegex(ValueError, "operation_name"):
-            get_operation_status(client, "")
+            get_operation_status("", client=client)
 
         client.get_operation.assert_not_called()

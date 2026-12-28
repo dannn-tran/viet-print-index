@@ -20,12 +20,12 @@ cadence, durable workflow state, and retry policy.
 from vpi_ocr import OperationCompleted, get_operation_status, submit_batch
 
 submission = submit_batch(
-    vision_client,
     image_uris,
     gcs_output_prefix="gs://ocr-results/run-123/batch-0/",
     language_hints=("vi",),
+    client=vision_client,
 )
-status = get_operation_status(vision_client, submission.operation_name)
+status = get_operation_status(submission.operation_name, client=vision_client)
 if isinstance(status, OperationCompleted):
     # The workflow can now run its separate GCS-to-disk transfer step.
     ...

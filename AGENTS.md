@@ -138,6 +138,23 @@ rules, not requirements to maximize abstraction.
 - Keep selection, parsing, validation, and transformation as pure as possible.
   Make HTTP, filesystem, database, queue, clock, randomness, logging, and
   mutation visible at an execution boundary.
+- Put the seam at the owner of the effect. The component that creates a
+  resource owns its lifetime; the component that applies retry, timeout,
+  pacing, or restart policy owns those semantics.
+- Pass a small named capability when a caller needs to configure or share an
+  effectful dependency, or when another implementation should satisfy the
+  boundary. Use a `Protocol` for an open structural boundary. Expose only the
+  operations the consumer needs; keep resource creation and cleanup with the
+  owner.
+- In free-function APIs, put operation inputs before injected capabilities.
+  Make clients and other effectful dependencies keyword-only, after the task
+  inputs, so calls distinguish the work being requested from how it executes.
+  Keep operation options such as destinations and language hints as explicit
+  inputs; they are not client configuration.
+- Do not add a `Protocol` solely to make a short-lived internal effect
+  mockable. If the operation owns that resource and callers do not need to
+  configure or share it, acquire and close it in the operation and test at its
+  actual external I/O boundary.
 - Group a stage's stable external dependencies into a small immutable context
   only when passing them individually obscures the operation. Do not use a
   context object as a miscellaneous dependency bag.
@@ -172,6 +189,13 @@ rules, not requirements to maximize abstraction.
   ordering are valuable examples.
 - Prefer fakes that implement a small protocol over patches of deep internal
   functions. Patch only at true external boundaries.
+- Test at the effect owner's boundary. Test pure transformations directly;
+  test consumers with a small fake implementing their protocol; test an I/O
+  adapter or client with a fake transport or a patch of the actual external
+  function (for example, `urllib.request.urlopen`). Check request construction,
+  decoding, errors, cleanup, and retries in the layer that owns them. Use a
+  local server or temporary resource when the concrete client itself needs an
+  integration test; avoid live services in routine unit tests.
 - Keep tests deterministic: inject or control clocks, randomness, I/O, and
   concurrency at their boundaries.
 

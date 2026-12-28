@@ -19,11 +19,11 @@ DEFAULT_OUTPUT_BATCH_SIZE = 20
 
 
 def submit_batch(
-    client: vision.ImageAnnotatorClient,
     image_uris: Sequence[str],
     *,
     gcs_output_prefix: str,
     language_hints: Sequence[str] = (),
+    client: vision.ImageAnnotatorClient,
 ) -> OcrBatchSubmission:
     """Submit one batch and return its remote operation name when accepted."""
     if not image_uris:
@@ -56,7 +56,9 @@ def submit_batch(
 
 
 def get_operation_status(
-    client: vision.ImageAnnotatorClient, operation_name: str
+    operation_name: str,
+    *,
+    client: vision.ImageAnnotatorClient,
 ) -> OperationStatus:
     """Fetch the current status of a previously submitted Vision operation."""
     if not operation_name:
