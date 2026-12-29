@@ -16,18 +16,24 @@ from vpi_jobs.transfers.download import AssetDownloadFailure
 
 
 class _FakeVeridianClient:
-    def __init__(self, downloads: dict[str, bytes | Exception]) -> None:
-        self._responses = iter(
-            (
-                '<a href="?d=WNyf19510101">issue</a>',
-                "var documentOID = 'WNyf19510101'; var pageImageSizes = "
-                "{ '1.1':{'w':100,'h':200}, '1.2':{'w':300,'h':400} };",
-            )
-        )
-        self.downloads = downloads
+    def __init__(self, catalogue_html: str, issue_html: str) -> None:
+        self.catalogue_html = catalogue_html
+        self.issue_html = issue_html
+        self.catalogue_title_ids: list[str] = []
+        self.issue_ids: list[str] = []
 
-    def fetch_text(self, url: str, *, encoding: str) -> str:
-        return next(self._responses)
+    def fetch_catalogue_html(self, title_id: str) -> str:
+        self.catalogue_title_ids.append(title_id)
+        return self.catalogue_html
+
+    def fetch_issue_html(self, issue_id: str) -> str:
+        self.issue_ids.append(issue_id)
+        return self.issue_html
+
+
+class _FakeAssetDownloadClient:
+    def __init__(self, downloads: dict[str, bytes | Exception]) -> None:
+        self.downloads = downloads
 
     def fetch_to(self, url: str, output: BinaryIO) -> int:
         response = self.downloads[url]
@@ -38,7 +44,9 @@ class _FakeVeridianClient:
 
 
 class VeridianDownloadTests(unittest.TestCase):
-    def test_veridian_pages_are_downloaded__then_preserves_issue_and_page_metadata(self) -> None:
+    def test_veridian_pages_are_downloaded__then_preserves_issue_and_page_metadata(
+        self,
+    ) -> None:
         first_url = (
             "https://example.test/images?color=all&ext=jpg&oid=WNyf19510101.1.1&"
             "key=&width=100&crop=0%2C0%2C100%2C200"
@@ -47,7 +55,14 @@ class VeridianDownloadTests(unittest.TestCase):
             "https://example.test/images?color=all&ext=jpg&oid=WNyf19510101.1.2&"
             "key=&width=300&crop=0%2C0%2C300%2C400"
         )
-        client = _FakeVeridianClient({first_url: b"page one", second_url: b"page two"})
+        veridian_client = _FakeVeridianClient(
+            '<a href="?d=WNyf19510101">issue</a>',
+            "var documentOID = 'WNyf19510101'; var pageImageSizes = "
+            "{ '1.1':{'w':100,'h':200}, '1.2':{'w':300,'h':400} };",
+        )
+        download_client = _FakeAssetDownloadClient(
+            {first_url: b"page one", second_url: b"page two"}
+        )
 
         with tempfile.TemporaryDirectory() as temp_dir:
             destination = Path(temp_dir) / "archive"
@@ -63,7 +78,8 @@ class VeridianDownloadTests(unittest.TestCase):
                     ),
                     destination,
                 ),
-                client=client,
+                veridian_client=veridian_client,
+                download_client=download_client,
             )
 
             relative_path = Path("cuu-quoc/issues/WNyf19510101/pages/001.jpg")
@@ -72,6 +88,8 @@ class VeridianDownloadTests(unittest.TestCase):
 
         issue = result.issues[0].issue
         page = issue.pages[0]
+        self.assertEqual(["WNyf"], veridian_client.catalogue_title_ids)
+        self.assertEqual(["WNyf19510101"], veridian_client.issue_ids)
         self.assertEqual("WNyf19510101", issue.issue_id)
         self.assertEqual(date(1951, 1, 1), issue.published_on)
         self.assertEqual("001", page.page_id)
@@ -87,11 +105,16 @@ class VeridianDownloadTests(unittest.TestCase):
             "https://example.test/images?color=all&ext=jpg&oid=WNyf19510101.1.2&"
             "key=&width=300&crop=0%2C0%2C300%2C400"
         )
-        client = _FakeVeridianClient(
+        download_client = _FakeAssetDownloadClient(
             {
                 first_url: HttpStatusError(first_url, 404),
                 second_url: b"page two",
             }
+        )
+        veridian_client = _FakeVeridianClient(
+            '<a href="?d=WNyf19510101">issue</a>',
+            "var documentOID = 'WNyf19510101'; var pageImageSizes = "
+            "{ '1.1':{'w':100,'h':200}, '1.2':{'w':300,'h':400} };",
         )
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -107,7 +130,8 @@ class VeridianDownloadTests(unittest.TestCase):
                     ),
                     Path(temp_dir) / "archive",
                 ),
-                client=client,
+                veridian_client=veridian_client,
+                download_client=download_client,
             )
 
         self.assertEqual("WNyf19510101", result.issues[0].issue.issue_id)

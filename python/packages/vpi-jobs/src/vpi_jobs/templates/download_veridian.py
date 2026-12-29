@@ -1,15 +1,14 @@
-"""Download Veridian page images and register their archive metadata."""
+"""Download Veridian page images and retain their source metadata."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 from vpi_discovery import (
-    HttpClient as DiscoveryHttpClient,
     VeridianIssue,
+    VeridianClient,
     VeridianSource,
     enumerate_veridian_issues,
 )
@@ -20,14 +19,6 @@ from vpi_jobs.transfers.download import (
 )
 
 _SAFE_PATH_COMPONENT = re.compile(r"[A-Za-z0-9._-]+\Z")
-
-
-class VeridianDownloadClient(AssetDownloadClient, Protocol):
-    """Caller-owned HTTP capability used for Veridian discovery and pages."""
-
-    def fetch_text(self, url: str, *, encoding: str) -> str:
-        """Fetch one Veridian catalogue or issue page."""
-        ...
 
 
 @dataclass(frozen=True)
@@ -62,11 +53,11 @@ class VeridianDownloadResult:
 def run_download_veridian(
     template: VeridianDownloadTemplate,
     *,
-    client: VeridianDownloadClient,
+    veridian_client: VeridianClient,
+    download_client: AssetDownloadClient,
 ) -> VeridianDownloadResult:
     """Discover Veridian issues and download their page images locally."""
-    discovery_client: DiscoveryHttpClient = client
-    issues = enumerate_veridian_issues(template.source, http=discovery_client)
+    issues = enumerate_veridian_issues(template.source, client=veridian_client)
     template.destination.mkdir(parents=True, exist_ok=True)
     staging_directory = template.destination / ".vpi-staging"
 
@@ -88,10 +79,12 @@ def run_download_veridian(
                 page.url,
                 absolute_path,
                 staging_directory=staging_directory,
-                client=client,
+                client=download_client,
             )
             page_results.append(
-                VeridianPageDownload(issue.issue_id, page.page_id, relative_path, outcome)
+                VeridianPageDownload(
+                    issue.issue_id, page.page_id, relative_path, outcome
+                )
             )
         issue_results.append(VeridianIssueDownload(issue, tuple(page_results)))
 
