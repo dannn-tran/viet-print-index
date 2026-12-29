@@ -1,7 +1,6 @@
 """Veridian-specific HTTP requests over the shared HTTP capability."""
 
 from dataclasses import dataclass
-import urllib.parse
 from typing import Protocol
 
 from vpi_discovery.http import HttpClient
@@ -37,12 +36,3 @@ class HttpVeridianClient:
             encoding=_CATALOGUE_ENCODING,
             query_params={"a": "d", "d": issue_id},
         )
-
-
-def veridian_url_with_query(base_url: str, params: dict[str, str]) -> str:
-    """Build a Veridian asset URL that is returned for later download."""
-    parts = urllib.parse.urlsplit(base_url)
-    parts = parts._replace(path=parts.path.rstrip("/"))
-    query = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
-    query.extend(params.items())
-    return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))

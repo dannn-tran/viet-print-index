@@ -7,27 +7,6 @@ from datetime import date
 
 
 @dataclass(frozen=True)
-class VeridianSource:
-    """Endpoints and issue date range required for one Veridian title."""
-
-    veridian_base_url: str
-    image_server_url: str
-    title_id: str
-    from_date: date
-    to_date: date
-
-    def __post_init__(self) -> None:
-        if not self.veridian_base_url.strip():
-            raise ValueError("veridian_base_url must not be empty")
-        if not self.image_server_url.strip():
-            raise ValueError("image_server_url must not be empty")
-        if not self.title_id.strip():
-            raise ValueError("title_id must not be empty")
-        if self.from_date > self.to_date:
-            raise ValueError("from_date must not be after to_date")
-
-
-@dataclass(frozen=True)
 class VeridianPage:
     """One native page image and dimensions reported by Veridian."""
 
@@ -44,3 +23,50 @@ class VeridianIssue:
     issue_id: str
     published_on: date
     pages: tuple[VeridianPage, ...]
+
+
+@dataclass(frozen=True)
+class InvalidVeridianIssueDate:
+    """A catalogue issue ID whose encoded date is not a calendar date."""
+
+    issue_id: str
+    encoded_date: str
+
+
+@dataclass(frozen=True)
+class MissingVeridianDocumentOid:
+    """An issue page has no documentOID field."""
+
+    issue_id: str
+
+
+@dataclass(frozen=True)
+class VeridianDocumentOidMismatch:
+    """An issue page identifies a different issue than the catalogue entry."""
+
+    expected_issue_id: str
+    actual_issue_id: str
+
+
+@dataclass(frozen=True)
+class MissingVeridianPageCollectionMetadata:
+    """An issue page has no parseable metadata for enumerating its pages."""
+
+    issue_id: str
+
+
+@dataclass(frozen=True)
+class InvalidVeridianPageCollectionEntry:
+    """A page collection entry has numeric values that cannot be parsed."""
+
+    issue_id: str
+    page_oid: str
+
+
+type VeridianIssuePageError = (
+    MissingVeridianDocumentOid
+    | VeridianDocumentOidMismatch
+    | MissingVeridianPageCollectionMetadata
+    | InvalidVeridianPageCollectionEntry
+)
+type VeridianDiscoveryError = InvalidVeridianIssueDate | VeridianIssuePageError

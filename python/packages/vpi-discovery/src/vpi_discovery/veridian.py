@@ -3,15 +3,26 @@
 from __future__ import annotations
 
 import html
-import logging
 import re
+import urllib.parse
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 
-from vpi_discovery.models import VeridianIssue, VeridianPage, VeridianSource
-from vpi_discovery.veridian_client import VeridianClient, veridian_url_with_query
-
-logger = logging.getLogger(__name__)
+from vpi_contracts import Either, Err, Ok, traverse
+from vpi_discovery.models import (
+    InvalidVeridianIssueDate,
+    InvalidVeridianPageCollectionEntry,
+    MissingVeridianDocumentOid,
+    MissingVeridianPageCollectionMetadata,
+    VeridianDiscoveryError,
+    VeridianDocumentOidMismatch,
+    VeridianIssue,
+    VeridianIssuePageError,
+    VeridianPage,
+)
+from vpi_discovery.veridian_client import VeridianClient
 
 _ISSUE_ID_RE = re.compile(r"[?&]d=([A-Za-z0-9]+\d{8})")
 _DOCUMENT_OID_RE = re.compile(r"var\s+documentOID\s*=\s*['\"]([^'\"]+)['\"]\s*;")
@@ -22,106 +33,112 @@ _PAGE_SIZE_RE = re.compile(
 
 
 @dataclass(frozen=True)
-class _CatalogueIssue:
-    issue_id: str
-    published_on: date
+class VeridianDiscovery:
+    """Discover issues using stable client and image-server configuration."""
 
+    client: VeridianClient
+    image_server_url: str
 
-def enumerate_veridian_issues(
-    source: VeridianSource, *, client: VeridianClient
-) -> tuple[VeridianIssue, ...]:
-    """Enumerate matching issues and their native page-image URLs."""
-    catalogue_html = client.fetch_catalogue_html(source.title_id)
-    issues = _issues_from_catalogue(catalogue_html, source.title_id)
-    matching_issues = sorted(
-        (
-            issue
-            for issue in issues
-            if source.from_date <= issue.published_on <= source.to_date
-        ),
-        key=lambda issue: issue.published_on,
-    )
+    def __post_init__(self) -> None:
+        if not self.image_server_url.strip():
+            raise ValueError("image_server_url must not be empty")
 
-    results: list[VeridianIssue] = []
-    for issue in matching_issues:
-        issue_html = client.fetch_issue_html(issue.issue_id)
-        pages = _pages_from_issue_html(
-            issue_html, issue.issue_id, source.image_server_url
+    def enumerate_issues(
+        self,
+        title_id: str,
+        from_date: date,
+        to_date: date,
+    ) -> Iterator[Either[VeridianDiscoveryError, VeridianIssue]]:
+        """Yield outcomes in source order, fetching issue pages lazily."""
+        if not title_id.strip():
+            raise ValueError("title_id must not be empty")
+        if from_date > to_date:
+            raise ValueError("from_date must not be after to_date")
+
+        catalogue_html = self.client.fetch_catalogue_html(title_id)
+        issue_ids = dict.fromkeys(
+            _ISSUE_ID_RE.findall(html.unescape(catalogue_html))
         )
-        results.append(VeridianIssue(issue.issue_id, issue.published_on, pages))
-    return tuple(results)
+        for issue_id in issue_ids:
+            if not issue_id.startswith(title_id):
+                continue
+            encoded_date = issue_id[-8:]
+            try:
+                published_on = date(
+                    int(encoded_date[:4]),
+                    int(encoded_date[4:6]),
+                    int(encoded_date[6:]),
+                )
+            except ValueError:
+                yield Err(InvalidVeridianIssueDate(issue_id, encoded_date))
+                continue
+            if not from_date <= published_on <= to_date:
+                continue
 
+            yield self._fetch_issue_pages(issue_id).map(
+                lambda pages: VeridianIssue(issue_id, published_on, pages)
+            )
 
-def _issues_from_catalogue(
-    catalogue_html: str, title_id: str
-) -> tuple[_CatalogueIssue, ...]:
-    issue_ids = dict.fromkeys(_ISSUE_ID_RE.findall(html.unescape(catalogue_html)))
-    issues: list[_CatalogueIssue] = []
-    for issue_id in issue_ids:
-        if not issue_id.startswith(title_id):
-            continue
-        encoded_date = issue_id[-8:]
+    def _fetch_issue_pages(
+        self, issue_id: str
+    ) -> Either[VeridianIssuePageError, tuple[VeridianPage, ...]]:
+        issue_html = self.client.fetch_issue_html(issue_id)
+        document_oid = _DOCUMENT_OID_RE.search(issue_html)
+        if document_oid is None:
+            return Err(MissingVeridianDocumentOid(issue_id))
+        if document_oid.group(1) != issue_id:
+            return Err(
+                VeridianDocumentOidMismatch(issue_id, document_oid.group(1))
+            )
+
+        page_sizes = _PAGE_SIZE_RE.findall(issue_html)
+        if not page_sizes:
+            return Err(MissingVeridianPageCollectionMetadata(issue_id))
+
+        return traverse(
+            page_sizes,
+            partial(self._page_from_collection_entry, issue_id),
+        )
+
+    def _page_from_collection_entry(
+        self,
+        issue_id: str,
+        collection_entry: tuple[str, str, str],
+    ) -> Either[VeridianIssuePageError, VeridianPage]:
+        page_oid, width_text, height_text = collection_entry
         try:
-            published_on = date.fromisoformat(
-                f"{encoded_date[:4]}-{encoded_date[4:6]}-{encoded_date[6:]}"
-            )
+            page_number = int(page_oid.rsplit(".", maxsplit=1)[1])
+            width = int(width_text)
+            height = int(height_text)
         except ValueError:
-            logger.warning(
-                "Ignoring Veridian issue ID with an invalid encoded date: %s", issue_id
-            )
-            continue
-        issues.append(_CatalogueIssue(issue_id, published_on))
-    return tuple(issues)
+            return Err(InvalidVeridianPageCollectionEntry(issue_id, page_oid))
 
-
-def _pages_from_issue_html(
-    issue_html: str,
-    expected_issue_id: str,
-    image_server_url: str,
-) -> tuple[VeridianPage, ...]:
-    document_oid = _DOCUMENT_OID_RE.search(issue_html)
-    if document_oid is None:
-        raise ValueError(f"Could not find documentOID for {expected_issue_id}")
-    if document_oid.group(1) != expected_issue_id:
-        raise ValueError(
-            f"Viewer documentOID {document_oid.group(1)!r} does not match {expected_issue_id!r}"
-        )
-
-    page_sizes = _PAGE_SIZE_RE.findall(issue_html)
-    if not page_sizes:
-        raise ValueError(f"Could not find pageImageSizes for {expected_issue_id}")
-
-    pages = []
-    for page_oid, width_text, height_text in page_sizes:
-        page_number = int(page_oid.rsplit(".", maxsplit=1)[1])
-        width = int(width_text)
-        height = int(height_text)
-        pages.append(
+        query = {
+            "color": "all",
+            "ext": "jpg",
+            "oid": f"{issue_id}.{page_oid}",
+            "key": "",
+            "width": str(width),
+            "crop": f"0,0,{width},{height}",
+        }
+        return Ok(
             VeridianPage(
                 page_id=f"{page_number:03d}",
-                url=_page_image_url(
-                    image_server_url, expected_issue_id, page_oid, width, height
-                ),
+                url=_url_with_query_params(self.image_server_url, query),
                 width=width,
                 height=height,
             )
         )
-    return tuple(pages)
 
 
-def _page_image_url(
-    image_server_url: str,
-    issue_id: str,
-    page_oid: str,
-    width: int,
-    height: int,
-) -> str:
-    query = {
-        "color": "all",
-        "ext": "jpg",
-        "oid": f"{issue_id}.{page_oid}",
-        "key": "",
-        "width": str(width),
-        "crop": f"0,0,{width},{height}",
-    }
-    return veridian_url_with_query(image_server_url, query)
+def _url_with_query_params(base_url: str, query_params: dict[str, str]) -> str:
+    parts = urllib.parse.urlsplit(base_url)
+    existing_query_params = urllib.parse.parse_qsl(
+        parts.query, keep_blank_values=True
+    )
+    existing_query_params.extend(query_params.items())
+    parts = parts._replace(
+        path=parts.path.rstrip("/"),
+        query=urllib.parse.urlencode(existing_query_params),
+    )
+    return urllib.parse.urlunsplit(parts)

@@ -8,6 +8,7 @@ dependencies = [
     "pymupdf>=1.25",
     "urllib3>=2.0",
     "vpi-contracts",
+    "vpi-discovery",
     "vpi-ocr",
 ]
 
@@ -17,6 +18,7 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 vpi-contracts = { workspace = true }
+vpi-discovery = { workspace = true }
 vpi-ocr = { workspace = true }
 
 [tool.uv.build-backend]

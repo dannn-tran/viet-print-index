@@ -6,12 +6,14 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from vpi_contracts import Err, Ok
 from vpi_discovery import (
+    VeridianDiscovery,
+    VeridianDiscoveryError,
     VeridianIssue,
     VeridianClient,
-    VeridianSource,
-    enumerate_veridian_issues,
 )
+from vpi_jobs.common.models import VeridianSource
 from vpi_jobs.transfers.download import (
     AssetDownloadClient,
     DownloadOutcome,
@@ -48,6 +50,7 @@ class VeridianIssueDownload:
 @dataclass(frozen=True)
 class VeridianDownloadResult:
     issues: tuple[VeridianIssueDownload, ...]
+    discovery_errors: tuple[VeridianDiscoveryError, ...]
 
 
 def run_download_veridian(
@@ -57,12 +60,23 @@ def run_download_veridian(
     download_client: AssetDownloadClient,
 ) -> VeridianDownloadResult:
     """Discover Veridian issues and download their page images locally."""
-    issues = enumerate_veridian_issues(template.source, client=veridian_client)
     template.destination.mkdir(parents=True, exist_ok=True)
     staging_directory = template.destination / ".vpi-staging"
 
     issue_results: list[VeridianIssueDownload] = []
-    for issue in issues:
+    discovery_errors: list[VeridianDiscoveryError] = []
+    discovery = VeridianDiscovery(veridian_client, template.source.image_server_url)
+    for result in discovery.enumerate_issues(
+        template.source.title_id,
+        template.source.from_date,
+        template.source.to_date,
+    ):
+        match result:
+            case Err(error):
+                discovery_errors.append(error)
+                continue
+            case Ok(issue):
+                pass
         page_results: list[VeridianPageDownload] = []
         for page in issue.pages:
             _validate_path_component(issue.issue_id, "issue_id")
@@ -88,7 +102,7 @@ def run_download_veridian(
             )
         issue_results.append(VeridianIssueDownload(issue, tuple(page_results)))
 
-    return VeridianDownloadResult(tuple(issue_results))
+    return VeridianDownloadResult(tuple(issue_results), tuple(discovery_errors))
 
 
 def _validate_path_component(value: str, field: str) -> None:

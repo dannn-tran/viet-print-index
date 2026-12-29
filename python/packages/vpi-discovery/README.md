@@ -59,15 +59,6 @@ shared by the pages in that issue.
 
 ```python
 @dataclass(frozen=True)
-class VeridianSource:
-    veridian_base_url: str
-    image_server_url: str
-    title_id: str
-    from_date: date
-    to_date: date
-
-
-@dataclass(frozen=True)
 class VeridianPage:
     page_id: str
     url: str
@@ -82,17 +73,28 @@ class VeridianIssue:
     pages: tuple[VeridianPage, ...]
 
 
-def enumerate_veridian_issues(
-    source: VeridianSource,
-    *,
-    client: VeridianClient,
-) -> tuple[VeridianIssue, ...]: ...
+class VeridianDiscovery:
+    def __init__(self, client: VeridianClient, image_server_url: str): ...
+
+    def enumerate_issues(
+        self, title_id: str, from_date: date, to_date: date
+    ) -> Iterator[Either[VeridianDiscoveryError, VeridianIssue]]: ...
 ```
 
-Construct `HttpVeridianClient(source.veridian_base_url, http)` at the
-composition boundary. Its tests assert the exact catalogue and issue URLs,
-query parameters, and Latin-1 decoding passed to `HttpClient`. Discovery tests
-stub the named Veridian operations directly.
+Each matching catalogue record is yielded in source order as either
+`Err(VeridianDiscoveryError)` or `Ok(VeridianIssue(...))`. The error variants
+identify an invalid encoded catalogue date, a missing or mismatched
+`documentOID`, missing page-collection metadata, or an invalid numeric page
+entry. Issue pages are fetched as iteration advances. HTTP and other client
+failures still propagate as exceptions.
+`Either[E, A]` is the shared `Err[E] | Ok[A]` type from `vpi-contracts`.
+
+Construct `HttpVeridianClient(veridian_base_url, http)` and then
+`VeridianDiscovery(veridian_client, image_server_url)` at the composition
+boundary. The client and image-server URL are stable configuration; title ID
+and date bounds are inputs to each `enumerate_issues()` call. HTTP adapter tests
+assert base URLs, query parameters, and Latin-1 decoding. Discovery tests stub
+the named Veridian operations directly.
 
 The issue and page identifiers come from the source. They preserve information
 the existing workflow uses to identify pages and construct local paths; they
@@ -103,10 +105,10 @@ do not establish a new publication identity contract.
 ```text
 src/vpi_discovery/
   web_page.py   # enumerate_web_page_pdfs
-  veridian.py   # enumerate_veridian_issues
+  veridian.py   # VeridianDiscovery
   http.py       # caller-owned HTTP client protocol
   veridian_client.py # Veridian request protocol and HTTP adapter
-  models.py     # VeridianSource, VeridianIssue, and VeridianPage
+  models.py     # VeridianIssue and VeridianPage
 ```
 
 HTTP and decoding failures from the client surface to the caller.

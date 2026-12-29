@@ -6,7 +6,8 @@ from datetime import date
 from pathlib import Path
 from typing import BinaryIO
 
-from vpi_discovery import VeridianSource
+from vpi_discovery import InvalidVeridianIssueDate
+from vpi_jobs.common.models import VeridianSource
 from vpi_jobs.http import HttpStatusError
 from vpi_jobs.templates.download_veridian import (
     VeridianDownloadTemplate,
@@ -44,6 +45,43 @@ class _FakeAssetDownloadClient:
 
 
 class VeridianDownloadTests(unittest.TestCase):
+    def test_invalid_catalogue_record_is_returned__then_valid_issue_downloads(
+        self,
+    ) -> None:
+        issue_url = (
+            "https://example.test/images?color=all&ext=jpg&oid=WNyf19510101.1.1&"
+            "key=&width=100&crop=0%2C0%2C100%2C200"
+        )
+        veridian_client = _FakeVeridianClient(
+            '<a href="?d=WNyf19511301">bad date</a>'
+            '<a href="?d=WNyf19510101">issue</a>',
+            "var documentOID = 'WNyf19510101'; "
+            "var pageImageSizes = { '1.1':{'w':100,'h':200} };",
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = run_download_veridian(
+                VeridianDownloadTemplate(
+                    "cuu-quoc",
+                    VeridianSource(
+                        "https://example.test/catalogue",
+                        "https://example.test/images",
+                        "WNyf",
+                        date(1951, 1, 1),
+                        date(1951, 1, 31),
+                    ),
+                    Path(temp_dir) / "archive",
+                ),
+                veridian_client=veridian_client,
+                download_client=_FakeAssetDownloadClient({issue_url: b"page"}),
+            )
+
+        self.assertEqual(
+            result.discovery_errors,
+            (InvalidVeridianIssueDate("WNyf19511301", "19511301"),),
+        )
+        self.assertEqual(len(result.issues), 1)
+
     def test_veridian_pages_are_downloaded__then_preserves_issue_and_page_metadata(
         self,
     ) -> None:

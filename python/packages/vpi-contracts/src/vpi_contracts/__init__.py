@@ -7,6 +7,7 @@ from vpi_contracts.assets import (
     SourceAsset,
     source_asset_from_dict,
 )
+from vpi_contracts.either import Either, Err, Ok, traverse
 
 __all__ = [
     "AssetKind",
@@ -14,4 +15,8 @@ __all__ = [
     "PdfAsset",
     "SourceAsset",
     "source_asset_from_dict",
+    "Either",
+    "Err",
+    "Ok",
+    "traverse",
 ]

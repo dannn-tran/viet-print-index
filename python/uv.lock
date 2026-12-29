@@ -496,6 +496,12 @@ source = { editable = "packages/vpi-contracts" }
 name = "vpi-discovery"
 version = "0.1.0"
 source = { editable = "packages/vpi-discovery" }
+dependencies = [
+    { name = "vpi-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "vpi-contracts", editable = "packages/vpi-contracts" }]
 
 [[package]]
 name = "vpi-jobs"
@@ -507,6 +513,7 @@ dependencies = [
     { name = "pymupdf" },
     { name = "urllib3" },
     { name = "vpi-contracts" },
+    { name = "vpi-discovery" },
     { name = "vpi-ocr" },
 ]
 
@@ -517,6 +524,7 @@ requires-dist = [
     { name = "pymupdf", specifier = ">=1.25" },
     { name = "urllib3", specifier = ">=2.0" },
     { name = "vpi-contracts", editable = "packages/vpi-contracts" },
+    { name = "vpi-discovery", editable = "packages/vpi-discovery" },
     { name = "vpi-ocr", editable = "packages/vpi-ocr" },
 ]
 
