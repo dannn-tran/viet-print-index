@@ -23,7 +23,7 @@ from vpi_jobs.images.config import (
     ImageCalibrationSettings,
     ImageNormalizationSettings,
 )
-from vpi_jobs.ocr.config import OcrConfig, OcrStatusSettings, OcrSubmissionSettings
+from vpi_jobs.ocr.config import OcrConfig, OcrSubmissionSettings
 from vpi_jobs.sources.config import (
     HttpRequestConfig,
     SourceDiscoverySettings,
@@ -64,10 +64,6 @@ class PipelineConfig:
     @property
     def ocr_submission(self) -> "OcrSubmissionSettings":
         return OcrSubmissionSettings(self.target, self.ocr)
-
-    @property
-    def ocr_status(self) -> "OcrStatusSettings":
-        return OcrStatusSettings(self.target, self.ocr)
 
     @property
     def image_calibration(self) -> "ImageCalibrationSettings":

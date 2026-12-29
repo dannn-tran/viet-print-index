@@ -33,29 +33,24 @@ class OcrStatusServiceTests(unittest.TestCase):
                 )[0]
             )
 
-            summary = OcrStatusService(state, config.ocr_status, reader).execute()
+            summary = OcrStatusService(state, reader).execute()
 
         self.assertEqual((summary.completed, summary.pending), (0, 1))
         self.assertEqual(
             reader.calls,
-            [
-                (
-                    "project",
-                    ("gs://bucket/ocr/jobs/submission-1/batch_0/",),
-                )
-            ],
+            [("gs://bucket/ocr/jobs/submission-1/batch_0/",)],
         )
 
 
 class FakeOcrOutputReader:
     def __init__(self) -> None:
-        self.calls: list[tuple[str, tuple[str, ...]]] = []
+        self.calls: list[tuple[str, ...]] = []
 
     def list_outputs(
-        self, project_id: str, output_prefixes: Sequence[str]
+        self, output_prefixes: Sequence[str]
     ) -> dict[str, tuple[str, ...]]:
         prefixes = tuple(output_prefixes)
-        self.calls.append((project_id, prefixes))
+        self.calls.append(prefixes)
         return {prefix: () for prefix in prefixes}
 
 

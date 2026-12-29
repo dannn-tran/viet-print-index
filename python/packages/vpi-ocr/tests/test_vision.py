@@ -35,6 +35,9 @@ class SubmitBatchTests(unittest.TestCase):
             OcrBatchSubmission("projects/p/locations/us/operations/op-1"),
         )
         client.async_batch_annotate_images.assert_called_once()
+        self.assertIsNone(
+            client.async_batch_annotate_images.call_args.kwargs["retry"]
+        )
         request = client.async_batch_annotate_images.call_args.kwargs["requests"][0]
         self.assertEqual(
             request.image.source.image_uri, "gs://bucket/images/page-1.png"
@@ -82,7 +85,7 @@ class GetOperationStatusTests(unittest.TestCase):
 
         self.assertEqual(result, OperationPending("projects/p/operations/op-1"))
         client.get_operation.assert_called_once_with(
-            request={"name": "projects/p/operations/op-1"}
+            request={"name": "projects/p/operations/op-1"}, retry=None
         )
 
     def test_operation_is_done_without_error__then_returns_completed(self) -> None:

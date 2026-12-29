@@ -43,6 +43,11 @@ objects to a temporary staging directory with `gcloud storage cp`, then
 publishes them under their GCS object paths in the selected destination. This
 keeps local paths and file-transfer tooling out of the OCR package.
 
+The Vision SDK retry option is disabled for both calls. Submission is not
+idempotent, so the workflow records a submission-started state and reconciles
+an uncertain response before it can submit again. Status checks run once; a
+caller that wants to retry a failed status request owns that retry policy.
+
 `OperationStatus` is the union of `OperationPending`, `OperationCompleted`, and
 `OperationFailed`. A failed operation includes the provider error code and
 message. `get_operation_status()` checks once; it does not poll or wait for

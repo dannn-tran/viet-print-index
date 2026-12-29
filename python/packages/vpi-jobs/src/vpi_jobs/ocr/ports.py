@@ -28,8 +28,14 @@ class OcrOutputReader(Protocol):
     """Capability for finding output objects for a set of GCS prefixes."""
 
     def list_outputs(
-        self, project_id: str, output_prefixes: Sequence[str]
+        self, output_prefixes: Sequence[str]
     ) -> Mapping[str, Sequence[str]]: ...
+
+
+class OcrOutputDownloader(Protocol):
+    """Capability for downloading one completed OCR output object."""
+
+    def download(self, uri: str, destination: Path) -> None: ...
 
 
 class OcrInputStager(Protocol):

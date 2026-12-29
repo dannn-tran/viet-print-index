@@ -7,7 +7,7 @@ import shutil
 from tempfile import TemporaryDirectory, mkstemp
 
 from vpi_jobs.ocr.config import OcrStagingLocation
-from vpi_jobs.ocr.output_storage import OcrOutputStorage
+from vpi_jobs.ocr.ports import OcrOutputDownloader
 from vpi_jobs.state import PipelineState
 
 
@@ -26,7 +26,7 @@ class OcrOutputSyncService:
     staging: OcrStagingLocation
     destination: Path
     staging_directory: Path
-    storage: OcrOutputStorage
+    downloader: OcrOutputDownloader
 
     def execute(self) -> OcrOutputSyncSummary:
         destination_root = self.destination.expanduser().resolve()
@@ -59,7 +59,7 @@ class OcrOutputSyncService:
             staging_root.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(dir=staging_root) as temporary_directory:
                 staged_path = Path(temporary_directory) / relative_path.name
-                self.storage.download(uri, staged_path)
+                self.downloader.download(uri, staged_path)
                 _publish(staged_path, destination)
             downloaded += 1
             paths.append(destination)

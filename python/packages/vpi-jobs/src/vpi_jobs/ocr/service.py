@@ -13,7 +13,6 @@ from vpi_jobs.ledger.events import (
 )
 from vpi_jobs.ocr.config import (
     DEFAULT_OCR_INPUT_BATCH_SIZE,
-    OcrStatusSettings,
     OcrSubmissionSettings,
     resolve_staging_location,
 )
@@ -116,12 +115,10 @@ class OcrStatusService:
     """Check durable storage for completed OCR results."""
 
     state: PipelineState
-    settings: OcrStatusSettings
     output_reader: OcrOutputReader
 
     def execute(self) -> OcrStatusSummary:
         """Check for OCR results in GCS and return completed and pending image counts."""
-        staging = resolve_staging_location(self.settings.target, self.settings.ocr)
         by_output_prefix: dict[str, list[str]] = {}
         for state in self.state.asset_states():
             identifier = state.operation_name or state.submission_id
@@ -136,9 +133,7 @@ class OcrStatusService:
                 )
         if not by_output_prefix:
             return OcrStatusSummary()
-        outputs_by_prefix = self.output_reader.list_outputs(
-            staging.project, tuple(by_output_prefix)
-        )
+        outputs_by_prefix = self.output_reader.list_outputs(tuple(by_output_prefix))
         completed = pending = 0
         for output_prefix, asset_keys in by_output_prefix.items():
             output_uris = outputs_by_prefix.get(output_prefix, ())

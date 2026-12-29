@@ -37,7 +37,7 @@ class OcrJobSubmissionServiceTests(unittest.TestCase):
             summary = OcrJobSubmissionService(
                 state, config.ocr_submission, submitter
             ).execute()
-            status = OcrStatusService(state, config.ocr_status, output_reader).execute()
+            status = OcrStatusService(state, output_reader).execute()
 
             submitted_state = state.asset_state(asset.key)
             self.assertEqual(summary.submitted, 1)
@@ -57,7 +57,7 @@ class OcrJobSubmissionServiceTests(unittest.TestCase):
                 submitter.calls[0]["output_prefix"], submitted_state.output_prefix
             )
             self.assertEqual(
-                output_reader.calls[0][1], (submitted_state.output_prefix,)
+                output_reader.calls[0], (submitted_state.output_prefix,)
             )
 
     def test_execute_refuses_to_resubmit_an_ambiguous_submission(self) -> None:
@@ -152,13 +152,13 @@ class FakeOcrBatchSubmissionResult:
 class FakeOcrOutputReader:
     def __init__(self, output_names: set[str]) -> None:
         self.output_names = output_names
-        self.calls: list[tuple[str, tuple[str, ...]]] = []
+        self.calls: list[tuple[str, ...]] = []
 
     def list_outputs(
-        self, project_id: str, output_prefixes: Sequence[str]
+        self, output_prefixes: Sequence[str]
     ) -> Mapping[str, Sequence[str]]:
         prefixes = tuple(output_prefixes)
-        self.calls.append((project_id, prefixes))
+        self.calls.append(prefixes)
         return {
             prefix: tuple(f"{prefix}{name}" for name in self.output_names)
             for prefix in prefixes

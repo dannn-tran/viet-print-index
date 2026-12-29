@@ -45,6 +45,9 @@ def submit_batch(
             gcs_destination=vision.GcsDestination(uri=gcs_output_prefix),
             batch_size=DEFAULT_OUTPUT_BATCH_SIZE,
         ),
+        # Submission is not idempotent. The caller must reconcile an ambiguous
+        # outcome before attempting another submission.
+        retry=None,
     )
     logger.info(
         "Submitted OCR operation %s (%s images) to %s",
@@ -64,7 +67,7 @@ def get_operation_status(
     if not operation_name:
         raise ValueError("operation_name must not be empty")
 
-    operation = client.get_operation(request={"name": operation_name})
+    operation = client.get_operation(request={"name": operation_name}, retry=None)
     if not operation.done:
         return OperationPending(operation_name)
     if operation.HasField("error"):

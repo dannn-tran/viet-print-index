@@ -65,11 +65,3 @@ class OcrSubmissionSettings:
 
     target: TargetStorage
     ocr: OcrConfig
-
-
-@dataclass(frozen=True)
-class OcrStatusSettings:
-    """Target required to look for completed OCR output."""
-
-    target: TargetStorage
-    ocr: OcrConfig

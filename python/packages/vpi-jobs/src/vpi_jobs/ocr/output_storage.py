@@ -4,20 +4,9 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 import subprocess
-from typing import Protocol
 from urllib.parse import urlparse
 
 from google.cloud import storage
-
-
-class OcrOutputStorage(Protocol):
-    """GCS operations needed to find and download raw OCR output objects."""
-
-    def list_outputs(
-        self, project_id: str, output_prefixes: Sequence[str]
-    ) -> Mapping[str, Sequence[str]]: ...
-
-    def download(self, uri: str, destination: Path) -> None: ...
 
 
 class GoogleCloudOcrStorage:
@@ -28,9 +17,8 @@ class GoogleCloudOcrStorage:
         self._client = storage.Client(project=project_id)
 
     def list_outputs(
-        self, project_id: str, output_prefixes: Sequence[str]
+        self, output_prefixes: Sequence[str]
     ) -> Mapping[str, Sequence[str]]:
-        del project_id  # The client was created for the configured project.
         outputs: dict[str, tuple[str, ...]] = {}
         for prefix in output_prefixes:
             bucket_name, object_prefix = _parse_gcs_uri(prefix)

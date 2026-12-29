@@ -165,9 +165,6 @@ class FakeOcrOutputStorage:
         self.error = error
         self.downloads: list[tuple[str, Path]] = []
 
-    def list_outputs(self, project_id: str, output_prefixes: tuple[str, ...]):
-        return {prefix: () for prefix in output_prefixes}
-
     def download(self, uri: str, destination: Path) -> None:
         self.downloads.append((uri, destination))
         if self.error:

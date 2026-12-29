@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from vpi_jobs.ocr.output_storage import GoogleCloudOcrStorage
+from vpi_jobs.ocr.output_storage import open_gcs_ocr_storage
 
 
 class GoogleCloudOcrStorageTests(TestCase):
@@ -17,9 +17,8 @@ class GoogleCloudOcrStorageTests(TestCase):
             SimpleNamespace(name="ocr/job-1/b.json"),
         ]
 
-        outputs = GoogleCloudOcrStorage("project").list_outputs(
-            "project", ("gs://bucket/ocr/job-1/",)
-        )
+        with open_gcs_ocr_storage("project") as storage_client:
+            outputs = storage_client.list_outputs(("gs://bucket/ocr/job-1/",))
 
         self.assertEqual(
             outputs,
@@ -32,6 +31,7 @@ class GoogleCloudOcrStorageTests(TestCase):
         )
         client_factory.assert_called_once_with(project="project")
         client.list_blobs.assert_called_once_with("bucket", prefix="ocr/job-1/")
+        client.close.assert_called_once_with()
 
     @patch("vpi_jobs.ocr.output_storage.storage.Client")
     def test_listing_empty_prefix__then_returns_no_outputs(
@@ -39,11 +39,11 @@ class GoogleCloudOcrStorageTests(TestCase):
     ) -> None:
         client_factory.return_value.list_blobs.return_value = []
 
-        outputs = GoogleCloudOcrStorage("project").list_outputs(
-            "project", ("gs://bucket/ocr/pending/",)
-        )
+        with open_gcs_ocr_storage("project") as storage_client:
+            outputs = storage_client.list_outputs(("gs://bucket/ocr/pending/",))
 
         self.assertEqual(outputs, {"gs://bucket/ocr/pending/": ()})
+        client_factory.return_value.close.assert_called_once_with()
 
     def test_downloading_output__then_passes_uri_and_staging_path_to_gcloud(
         self,
@@ -51,12 +51,11 @@ class GoogleCloudOcrStorageTests(TestCase):
         destination = Path("/tmp/staging/output.json")
 
         with (
-            patch("vpi_jobs.ocr.output_storage.storage.Client"),
+            patch("vpi_jobs.ocr.output_storage.storage.Client") as client_factory,
             patch("vpi_jobs.ocr.output_storage.subprocess.run") as run,
         ):
-            GoogleCloudOcrStorage("project").download(
-                "gs://bucket/ocr/job-1/output.json", destination
-            )
+            with open_gcs_ocr_storage("project") as storage_client:
+                storage_client.download("gs://bucket/ocr/job-1/output.json", destination)
 
         run.assert_called_once_with(
             [
@@ -72,16 +71,18 @@ class GoogleCloudOcrStorageTests(TestCase):
             capture_output=True,
             text=True,
         )
+        client_factory.return_value.close.assert_called_once_with()
 
     def test_uploading_local_image__then_passes_paths_to_gcloud(self) -> None:
         source = Path("/tmp/archive/images/page-1.png")
         destination_uri = "gs://bucket/vie-doc/inputs/images/page-1.png"
 
         with (
-            patch("vpi_jobs.ocr.output_storage.storage.Client"),
+            patch("vpi_jobs.ocr.output_storage.storage.Client") as client_factory,
             patch("vpi_jobs.ocr.output_storage.subprocess.run") as run,
         ):
-            GoogleCloudOcrStorage("project").upload(source, destination_uri)
+            with open_gcs_ocr_storage("project") as storage_client:
+                storage_client.upload(source, destination_uri)
 
         run.assert_called_once_with(
             [
@@ -97,3 +98,4 @@ class GoogleCloudOcrStorageTests(TestCase):
             capture_output=True,
             text=True,
         )
+        client_factory.return_value.close.assert_called_once_with()
