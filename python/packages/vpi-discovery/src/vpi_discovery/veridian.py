@@ -5,16 +5,14 @@ from __future__ import annotations
 import html
 import logging
 import re
-import urllib.parse
 from dataclasses import dataclass
 from datetime import date
 
-from vpi_discovery.http import HttpClient
 from vpi_discovery.models import VeridianIssue, VeridianPage, VeridianSource
+from vpi_discovery.veridian_client import VeridianClient, veridian_url_with_query
 
 logger = logging.getLogger(__name__)
 
-_CATALOGUE_ENCODING = "latin-1"
 _ISSUE_ID_RE = re.compile(r"[?&]d=([A-Za-z0-9]+\d{8})")
 _DOCUMENT_OID_RE = re.compile(r"var\s+documentOID\s*=\s*['\"]([^'\"]+)['\"]\s*;")
 _PAGE_SIZE_RE = re.compile(
@@ -30,16 +28,10 @@ class _CatalogueIssue:
 
 
 def enumerate_veridian_issues(
-    source: VeridianSource, *, http: HttpClient
+    source: VeridianSource, *, client: VeridianClient
 ) -> tuple[VeridianIssue, ...]:
     """Enumerate matching issues and their native page-image URLs."""
-    veridian_base_url = source.veridian_base_url.rstrip("/")
-    catalogue_html = http.fetch_text(
-        _url_with_query(
-            veridian_base_url, {"a": "cl", "cl": "CL1", "sp": source.title_id, "ai": "1"}
-        ),
-        encoding=_CATALOGUE_ENCODING,
-    )
+    catalogue_html = client.fetch_catalogue_html(source.title_id)
     issues = _issues_from_catalogue(catalogue_html, source.title_id)
     matching_issues = sorted(
         (
@@ -52,10 +44,7 @@ def enumerate_veridian_issues(
 
     results: list[VeridianIssue] = []
     for issue in matching_issues:
-        issue_html = http.fetch_text(
-            _url_with_query(veridian_base_url, {"a": "d", "d": issue.issue_id}),
-            encoding=_CATALOGUE_ENCODING,
-        )
+        issue_html = client.fetch_issue_html(issue.issue_id)
         pages = _pages_from_issue_html(
             issue_html, issue.issue_id, source.image_server_url
         )
@@ -135,11 +124,4 @@ def _page_image_url(
         "width": str(width),
         "crop": f"0,0,{width},{height}",
     }
-    return _url_with_query(image_server_url, query)
-
-
-def _url_with_query(url: str, params: dict[str, str]) -> str:
-    parts = urllib.parse.urlsplit(url)
-    query = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
-    query.extend(params.items())
-    return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
+    return veridian_url_with_query(image_server_url, query)

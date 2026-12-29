@@ -5,10 +5,10 @@ from unittest.mock import Mock
 from unittest import TestCase
 
 from vpi_discovery import (
-    HttpClient,
     VeridianIssue,
     VeridianPage,
     VeridianSource,
+    VeridianClient,
     enumerate_veridian_issues,
 )
 
@@ -28,15 +28,12 @@ class VeridianDiscoveryTest(TestCase):
             "var documentOID = 'WNyf19510101'; var pageImageSizes = "
             "{ '1.1':{'w':1890,'h':2602}, '1.2':{'w':800,'h':1000} };"
         )
-        http = _stub_http(
-            {
-                "https://example.test/catalogue?a=cl&cl=CL1&sp=WNyf&ai=1": catalogue_html,
-                "https://example.test/catalogue?a=d&d=WNyf19510101": issue_html,
-            }
-        )
+        client = Mock(spec=VeridianClient)
+        client.fetch_catalogue_html.return_value = catalogue_html
+        client.fetch_issue_html.return_value = issue_html
 
         with self.assertLogs("vpi_discovery.veridian", level="WARNING") as logs:
-            issues = enumerate_veridian_issues(_source(), http=http)
+            issues = enumerate_veridian_issues(_source(), client=client)
 
         self.assertTrue(
             any("invalid encoded date" in message for message in logs.output)
@@ -70,37 +67,21 @@ class VeridianDiscoveryTest(TestCase):
                 ),
             ),
         )
-        self.assertEqual(2, http.fetch_text.call_count)
-        requests = [call.args[0] for call in http.fetch_text.call_args_list]
-        self.assertEqual(
-            [
-                "https://example.test/catalogue?a=cl&cl=CL1&sp=WNyf&ai=1",
-                "https://example.test/catalogue?a=d&d=WNyf19510101",
-            ],
-            requests,
-        )
-        self.assertEqual(
-            ["latin-1", "latin-1"],
-            [call.kwargs["encoding"] for call in http.fetch_text.call_args_list],
-        )
+        client.fetch_catalogue_html.assert_called_once_with("WNyf")
+        client.fetch_issue_html.assert_called_once_with("WNyf19510101")
 
     def test_issue_view_has_wrong_identifier__then_raises_value_error(
         self,
     ) -> None:
-        http = _stub_http(
-            {
-                "https://example.test/catalogue?a=cl&cl=CL1&sp=WNyf&ai=1": (
-                    "<a href='?d=WNyf19510101'>issue</a>"
-                ),
-                "https://example.test/catalogue?a=d&d=WNyf19510101": (
-                    "var documentOID = 'WNyf19510102'; "
-                    "var pageImageSizes = { '1.1':{'w':10,'h':20} };"
-                ),
-            }
+        client = Mock(spec=VeridianClient)
+        client.fetch_catalogue_html.return_value = "<a href='?d=WNyf19510101'>issue</a>"
+        client.fetch_issue_html.return_value = (
+            "var documentOID = 'WNyf19510102'; "
+            "var pageImageSizes = { '1.1':{'w':10,'h':20} };"
         )
 
         with self.assertRaisesRegex(ValueError, "does not match"):
-            enumerate_veridian_issues(_source(), http=http)
+            enumerate_veridian_issues(_source(), client=client)
 
     def test_date_range_is_reversed__then_rejects_source(self) -> None:
         with self.assertRaisesRegex(ValueError, "from_date must not be after to_date"):
@@ -111,19 +92,6 @@ class VeridianDiscoveryTest(TestCase):
                 from_date=date(1951, 2, 1),
                 to_date=date(1951, 1, 1),
             )
-
-
-def _stub_http(responses_by_url: dict[str, str]) -> Mock:
-    http = Mock(spec=HttpClient)
-
-    def fetch_text(url: str, *, encoding: str) -> str:
-        try:
-            return responses_by_url[url]
-        except KeyError as error:
-            raise AssertionError(f"No Veridian response configured for {url!r}") from error
-
-    http.fetch_text.side_effect = fetch_text
-    return http
 
 
 def _source() -> VeridianSource:

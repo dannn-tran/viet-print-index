@@ -9,14 +9,24 @@ Discovery returns URLs and source metadata. It does not download asset
 contents, write files, or register results in a catalog. A separate workflow
 or capability can consume the returned URLs to download assets.
 
-Both operations receive a caller-owned `HttpClient` protocol. The workflow
-creates and closes its concrete client and configures its timeout, retries,
-backoff, and request pacing. Discovery makes requests and parses responses; it
-does not own those HTTP policies.
+The web-page operation receives a caller-owned `HttpClient` protocol. Veridian
+discovery receives a `VeridianClient` protocol, implemented by
+`HttpVeridianClient` over that same generic HTTP capability. The workflow
+creates and closes the concrete HTTP client and configures timeout, retries,
+backoff, and request pacing. The Veridian client owns source-specific request
+URLs and decoding; discovery owns response parsing and date selection.
 
 ```python
 class HttpClient(Protocol):
     def fetch_text(self, url: str, *, encoding: str) -> str: ...
+```
+
+The source-specific client exposes the two meaningful Veridian requests:
+
+```python
+class VeridianClient(Protocol):
+    def fetch_catalogue_html(self, title_id: str) -> str: ...
+    def fetch_issue_html(self, issue_id: str) -> str: ...
 ```
 
 ## Web page PDF links
@@ -71,9 +81,14 @@ class VeridianIssue:
 def enumerate_veridian_issues(
     source: VeridianSource,
     *,
-    http: HttpClient,
+    client: VeridianClient,
 ) -> tuple[VeridianIssue, ...]: ...
 ```
+
+Construct `HttpVeridianClient(source.veridian_base_url, http)` at the
+composition boundary. Its tests assert the exact catalogue and issue URLs,
+query parameters, and Latin-1 decoding passed to `HttpClient`. Discovery tests
+stub the named Veridian operations directly.
 
 The issue and page identifiers come from the source. They preserve information
 the existing workflow uses to identify pages and construct local paths; they
@@ -86,6 +101,7 @@ src/vpi_discovery/
   web_page.py   # enumerate_web_page_pdfs
   veridian.py   # enumerate_veridian_issues
   http.py       # caller-owned HTTP client protocol
+  veridian_client.py # Veridian request protocol and HTTP adapter
   models.py     # VeridianSource, VeridianIssue, and VeridianPage
 ```
 
