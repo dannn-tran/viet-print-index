@@ -146,6 +146,13 @@ rules, not requirements to maximize abstraction.
   boundary. Use a `Protocol` for an open structural boundary. Expose only the
   operations the consumer needs; keep resource creation and cleanup with the
   owner.
+- Keep a generic transport protocol focused on transport. Add a
+  source-specific client protocol when an integration has related operations
+  or source-specific URL, query, or decoding rules that deserve one owner.
+  Expose those operations by their meaning (for example,
+  `fetch_catalogue_html(title_id)`) and implement the client over the generic
+  transport. Do not add a forwarding client that only renames one transport
+  call.
 - In free-function APIs, put operation inputs before injected capabilities.
   Make clients and other effectful dependencies keyword-only, after the task
   inputs, so calls distinguish the work being requested from how it executes.
@@ -196,6 +203,11 @@ rules, not requirements to maximize abstraction.
   decoding, errors, cleanup, and retries in the layer that owns them. Use a
   local server or temporary resource when the concrete client itself needs an
   integration test; avoid live services in routine unit tests.
+- For a source-specific client, test its consumer through the source protocol
+  using operation inputs and returned values. Test the concrete adapter
+  separately through the generic transport, asserting exact URLs and query
+  parameters, decoding, and error propagation. These tests should not depend on
+  request call order unless call order is part of the public contract.
 - Keep tests deterministic: inject or control clocks, randomness, I/O, and
   concurrency at their boundaries.
 
