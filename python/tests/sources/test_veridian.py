@@ -50,28 +50,35 @@ class VeridianParsingTest(unittest.TestCase):
             from_date=date(1951, 1, 1),
             to_date=date(1951, 1, 31),
         )
-        requested: list[str] = []
+        client = _FakeVeridianClient()
 
-        http = _FakeHttp(requested)
-
-        pages = list(islice(iter_source_items_from_veridian(config, http), 1))
+        pages = list(islice(iter_source_items_from_veridian(config, client), 1))
 
         self.assertEqual(len(pages), 1)
         self.assertEqual(pages[0].issue_label, "1951-01-01_WNyf19510101")
-        self.assertTrue(any("ai=1" in url for url in requested))
-        self.assertEqual(sum("a=d" in url for url in requested), 1)
+        self.assertEqual(["WNyf"], client.catalogue_title_ids)
+        self.assertEqual(["WNyf19510101"], client.issue_ids)
 
 
 if __name__ == "__main__":
     unittest.main()
 
 
-class _FakeHttp:
-    def __init__(self, requested: list[str]) -> None:
-        self.requested = requested
+class _FakeVeridianClient:
+    def __init__(self) -> None:
+        self.catalogue_title_ids: list[str] = []
+        self.issue_ids: list[str] = []
 
-    def fetch_text(self, url: str, *, encoding: str) -> str:
-        self.requested.append(url)
-        if "cl=CL1" in url:
-            return '<a href="?a=d&amp;d=WNyf19510101">1</a><a href="?a=d&amp;d=WNyf19510102">2</a>'
-        return "var documentOID = 'WNyf19510101'; var pageImageSizes = { '1.1':{'w':10,'h':20} };"
+    def fetch_catalogue_html(self, title_id: str) -> str:
+        self.catalogue_title_ids.append(title_id)
+        return (
+            '<a href="?a=d&amp;d=WNyf19510101">1</a>'
+            '<a href="?a=d&amp;d=WNyf19510102">2</a>'
+        )
+
+    def fetch_issue_html(self, issue_id: str) -> str:
+        self.issue_ids.append(issue_id)
+        return (
+            f"var documentOID = '{issue_id}'; "
+            "var pageImageSizes = { '1.1':{'w':10,'h':20} };"
+        )

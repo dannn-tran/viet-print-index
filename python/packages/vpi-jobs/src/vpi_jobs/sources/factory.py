@@ -15,6 +15,7 @@ from vpi_jobs.common.config import (
     WebPagePdfSource,
 )
 from vpi_jobs.http import HttpClient, HttpClientFactory
+from vpi_discovery import HttpVeridianClient
 from vpi_jobs.sources.pdf import (
     iter_source_items_from_local_directory,
     iter_source_items_from_url_list,
@@ -61,7 +62,8 @@ class VeridianSourceItemProvider(SourceItemProvider):
     http: HttpClient
 
     def iter_source_items(self) -> Iterator[DiscoveredSourceItem]:
-        yield from iter_source_items_from_veridian(self.source, self.http)
+        client = HttpVeridianClient(self.source.veridian_base_url, self.http)
+        yield from iter_source_items_from_veridian(self.source, client)
 
 
 @dataclass(frozen=True)

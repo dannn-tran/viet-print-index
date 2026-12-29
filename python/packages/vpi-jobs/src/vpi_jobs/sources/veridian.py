@@ -17,14 +17,13 @@ from datetime import date
 
 from vpi_jobs.sources.models import DiscoveredSourceItem
 from vpi_jobs.common.config import VeridianSource
-from vpi_jobs.http import HttpClient
+from vpi_discovery import VeridianClient
 
 logger = logging.getLogger(__name__)
 
 _ISSUE_RE = re.compile(r"[?&]d=([A-Za-z0-9]+\d{8})")
 _DOCUMENT_OID_RE = re.compile(r"var documentOID = '([^']+)'\s*;")
 _PAGE_SIZE_RE = re.compile(r"'([0-9]+\.[0-9]+)':\{'w':(\d+),'h':(\d+)\}")
-_VERIDIAN_HTML_ENCODING = "latin-1"
 
 
 @dataclass(frozen=True)
@@ -51,24 +50,15 @@ class Page:
 
 def iter_source_items_from_veridian(
     config: VeridianSource,
-    http: HttpClient,
+    client: VeridianClient,
 ) -> Iterator[DiscoveredSourceItem]:
     """Discover native full-page images from a configured Veridian catalogue."""
-    veridian_base_url = config.veridian_base_url.rstrip("/")
-    catalogue_html = http.fetch_text(
-        _veridian_request_url(
-            veridian_base_url, a="cl", cl="CL1", sp=config.title_id, ai="1"
-        ),
-        encoding=_VERIDIAN_HTML_ENCODING,
-    )
+    catalogue_html = client.fetch_catalogue_html(config.title_id)
     issues = sorted(_issues_from_catalogue_html(catalogue_html, config.title_id), key=lambda issue: issue.published_on)
     for issue in issues:
         if not config.from_date <= issue.published_on <= config.to_date:
             continue
-        issue_html = http.fetch_text(
-            _veridian_request_url(veridian_base_url, a="d", d=issue.oid),
-            encoding=_VERIDIAN_HTML_ENCODING,
-        )
+        issue_html = client.fetch_issue_html(issue.oid)
         for page in _parse_pages(issue_html, issue.oid):
             yield DiscoveredSourceItem(
                 kind="image",
@@ -79,10 +69,6 @@ def iter_source_items_from_veridian(
                 width=page.width,
                 height=page.height,
             )
-
-
-def _veridian_request_url(veridian_base_url: str, **query: str) -> str:
-    return veridian_base_url + "?" + urllib.parse.urlencode(query)
 
 
 def _page_image_url(image_server_url: str, page: Page) -> str:
