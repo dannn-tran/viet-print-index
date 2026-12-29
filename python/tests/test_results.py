@@ -1,14 +1,12 @@
 import unittest
 
 from google.api_core import exceptions as google_exceptions
-import typer
-from vie_doc_cli.cli import _normalization_selection
 from vpi_contracts.assets import PdfAsset
 from vpi_jobs.ledger.events import failed, source_fetched
 from vpi_jobs.http import HttpStatusError, TransientHttpError
 from vpi_jobs.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _classify_failure, _summarize_fetches
 from vpi_jobs.images.normalize import _summarize_normalization
-from vpi_jobs.images.normalize import AllNormalizationCandidates, ImageNormalizationCandidates, NormalizationSummary, SourceNormalizationCandidates
+from vpi_jobs.images.normalize import NormalizationSummary
 
 
 class WorkflowResultTest(unittest.TestCase):
@@ -33,10 +31,3 @@ class WorkflowResultTest(unittest.TestCase):
         self.assertEqual(_classify_failure(google_exceptions.ServiceUnavailable("temporary")), (True, 1))
         self.assertEqual(_classify_failure(HttpStatusError("url", 404)), (False, 1))
         self.assertEqual(_classify_failure(ValueError("bug")), (False, 1))
-
-    def test_normalization_selection_has_one_explicit_mode(self) -> None:
-        self.assertEqual(_normalization_selection(None, None), AllNormalizationCandidates())
-        self.assertEqual(_normalization_selection("issue", None), SourceNormalizationCandidates("issue"))
-        self.assertEqual(_normalization_selection(None, "pub/issue/001"), ImageNormalizationCandidates("pub/issue/001"))
-        with self.assertRaises(typer.BadParameter):
-            _normalization_selection("issue", "pub/issue/001")

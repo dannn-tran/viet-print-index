@@ -1,9 +1,9 @@
 [project]
-name = "vie-doc-cli"
+name = "vpi-python-workspace"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "typer",
+    "vpi-discovery",
     "vpi-ocr",
     "vpi-jobs",
     "vpi-contracts",
@@ -15,9 +15,10 @@ dev = [
 ]
 
 [tool.uv]
-package = true
+package = false
 
 [tool.uv.sources]
+vpi-discovery = { workspace = true }
 vpi-ocr = { workspace = true }
 vpi-jobs = { workspace = true }
 vpi-contracts = { workspace = true }
@@ -35,6 +36,3 @@ select = ["C901"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
-
-[project.scripts]
-vie-pipeline = "vie_doc_cli.cli:app"

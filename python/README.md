@@ -1,9 +1,9 @@
 # Python workspace
 
 This directory is the Python side of the repository's multi-language
-workspace. It is being reshaped around independently usable capabilities and
-reusable job templates, rather than around preserving every existing CLI
-command.
+workspace. It is organized around independently usable capabilities and
+reusable job templates. It has no application CLI; callers compose the package
+APIs in their own job runner or application.
 
 ## Intended use
 
@@ -11,9 +11,6 @@ command.
   perform them.
 - A job template composes operations into a reusable plan. A job run owns its
   execution state, sequencing, resume behavior, and policy such as polling.
-- User-facing entry points should expose useful job templates. The CLI surface
-  is not settled and should be designed from those templates rather than
-  copied from the current command tree.
 - A task should work on explicit inputs where practical. Downloading, preparing
   files, OCR submission/status, and synchronizing raw outputs are separate
   operations that a job template may compose.
@@ -41,8 +38,8 @@ settled target.
 `vpi-ocr` currently exposes `submit_batch()` and `get_operation_status()` as
 free functions that receive a caller-owned Vision client. Vision writes raw
 JSON to the supplied GCS prefix. GCS is intended as temporary staging; the
-durable archive is the user's local or external drive. `vie-pipeline ocr
-sync-output` copies completed JSON objects with `gcloud storage cp`, downloads
+durable archive is the user's local or external drive. `OcrOutputSyncService`
+copies completed JSON objects with `gcloud storage cp`, downloads
 them under a separate temporary staging directory, and publishes completed
 files under the durable OCR prefix in the requested local destination. For a
 local target, `[ocr] staging_project`, `staging_bucket`, and `staging_prefix`
@@ -102,9 +99,12 @@ enough; an event ledger needs a concrete history or replay requirement.
 
 ## Development checks
 
-Run the focused OCR package checks from this directory:
+Run the Python test suites from this directory:
 
 ```sh
-uv run ruff check packages/vpi-ocr/src/vpi_ocr packages/vpi-ocr/tests
-uv run --package vpi-ocr python -m unittest discover -s packages/vpi-ocr/tests -v
+uv run python -m unittest discover -s tests
+uv run python -m unittest discover -s packages/vpi-discovery/tests
+uv run python -m unittest discover -s packages/vpi-ocr/tests
+uv run python -m unittest discover -s packages/vpi-contracts/tests
+uv run ruff check packages tests
 ```

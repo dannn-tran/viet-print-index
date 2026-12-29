@@ -289,7 +289,7 @@ def _create_transport(max_concurrent_requests: int) -> HttpTransport:
         maxsize=max_concurrent_requests,
         num_pools=max_concurrent_requests,
         timeout=Timeout(connect=10, read=60),
-        headers={"User-Agent": "vie-pipeline/1.0 (research ingestion)"},
+        headers={"User-Agent": "viet-print-index/1.0 (research ingestion)"},
     )
 
 
