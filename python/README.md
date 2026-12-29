@@ -52,8 +52,9 @@ This workspace is focused on source discovery/download and OCR generation.
 Catalogue management and search indexing are a separate architectural concern
 and should be independently replaceable. `vpi-jobs` returns typed source and
 page metadata with download outcomes; it does not persist to an archive
-catalogue or depend on a search backend. Run-state and OCR template modules
-remain scaffolding.
+catalogue or depend on a search backend. The files-to-OCR template composes
+local image staging, Vision submission, one status check, and output sync.
+Run-state orchestration remains scaffolding.
 
 ```text
 packages/vpi-jobs/src/vpi_jobs/
