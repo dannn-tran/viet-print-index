@@ -5,7 +5,7 @@ from vpi_discovery import HttpClient, HttpVeridianClient
 
 
 class HttpVeridianClientTests(TestCase):
-    def test_fetching_catalogue__then_builds_encoded_query_and_latin1_request(
+    def test_fetching_catalogue__then_passes_query_parameters_and_latin1_encoding(
         self,
     ) -> None:
         http = Mock(spec=HttpClient)
@@ -16,11 +16,12 @@ class HttpVeridianClientTests(TestCase):
 
         self.assertEqual(result, "catalogue html")
         http.fetch_text.assert_called_once_with(
-            "https://example.test/catalogue?lang=vi&a=cl&cl=CL1&sp=W+Nyf%26&ai=1",
+            "https://example.test/catalogue/?lang=vi",
             encoding="latin-1",
+            query_params={"a": "cl", "cl": "CL1", "sp": "W Nyf&", "ai": "1"},
         )
 
-    def test_fetching_issue__then_builds_issue_query_and_latin1_request(
+    def test_fetching_issue__then_passes_issue_parameters_and_latin1_encoding(
         self,
     ) -> None:
         http = Mock(spec=HttpClient)
@@ -31,6 +32,7 @@ class HttpVeridianClientTests(TestCase):
 
         self.assertEqual(result, "issue html")
         http.fetch_text.assert_called_once_with(
-            "https://example.test/catalogue?a=d&d=WNyf19510101",
+            "https://example.test/catalogue",
             encoding="latin-1",
+            query_params={"a": "d", "d": "WNyf19510101"},
         )

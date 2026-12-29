@@ -13,12 +13,16 @@ The web-page operation receives a caller-owned `HttpClient` protocol. Veridian
 discovery receives a `VeridianClient` protocol, implemented by
 `HttpVeridianClient` over that same generic HTTP capability. The workflow
 creates and closes the concrete HTTP client and configures timeout, retries,
-backoff, and request pacing. The Veridian client owns source-specific request
-URLs and decoding; discovery owns response parsing and date selection.
+backoff, and request pacing. The Veridian client owns source-specific query
+parameters and decoding; discovery owns response parsing and date selection.
+The HTTP client encodes query parameters when it issues a request.
 
 ```python
 class HttpClient(Protocol):
-    def fetch_text(self, url: str, *, encoding: str) -> str: ...
+    def fetch_text(
+        self, url: str, *, encoding: str,
+        query_params: Mapping[str, str] | None = None,
+    ) -> str: ...
 ```
 
 The source-specific client exposes the two meaningful Veridian requests:

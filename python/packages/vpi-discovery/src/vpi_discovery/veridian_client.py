@@ -19,24 +19,28 @@ class VeridianClient(Protocol):
 
 @dataclass(frozen=True)
 class HttpVeridianClient:
-    """Build Veridian URLs and fetch their HTML through a caller-owned client."""
+    """Send Veridian query parameters through a caller-owned HTTP client."""
 
     base_url: str
     http: HttpClient
 
     def fetch_catalogue_html(self, title_id: str) -> str:
-        url = veridian_url_with_query(
+        return self.http.fetch_text(
             self.base_url,
-            {"a": "cl", "cl": "CL1", "sp": title_id, "ai": "1"},
+            encoding=_CATALOGUE_ENCODING,
+            query_params={"a": "cl", "cl": "CL1", "sp": title_id, "ai": "1"},
         )
-        return self.http.fetch_text(url, encoding=_CATALOGUE_ENCODING)
 
     def fetch_issue_html(self, issue_id: str) -> str:
-        url = veridian_url_with_query(self.base_url, {"a": "d", "d": issue_id})
-        return self.http.fetch_text(url, encoding=_CATALOGUE_ENCODING)
+        return self.http.fetch_text(
+            self.base_url,
+            encoding=_CATALOGUE_ENCODING,
+            query_params={"a": "d", "d": issue_id},
+        )
 
 
 def veridian_url_with_query(base_url: str, params: dict[str, str]) -> str:
+    """Build a Veridian asset URL that is returned for later download."""
     parts = urllib.parse.urlsplit(base_url)
     parts = parts._replace(path=parts.path.rstrip("/"))
     query = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)

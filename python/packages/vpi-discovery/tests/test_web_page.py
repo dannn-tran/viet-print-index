@@ -44,6 +44,6 @@ class _FakeHttp:
         self._response = response
         self.requests: list[tuple[str, str]] = []
 
-    def fetch_text(self, url: str, *, encoding: str) -> str:
+    def fetch_text(self, url: str, *, encoding: str, query_params=None) -> str:
         self.requests.append((url, encoding))
         return self._response

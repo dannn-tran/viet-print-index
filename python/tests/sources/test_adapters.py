@@ -91,10 +91,14 @@ class SourceAdapterTest(unittest.TestCase):
         )
         http = _FakeHttpClient(
             {
-                "https://example.test/catalogue?a=cl&cl=CL1&sp=WNyf&ai=1": (
-                    '<a href="?a=d&amp;d=WNyf19510101">1</a>'
-                ),
-                "https://example.test/catalogue?a=d&d=WNyf19510101": (
+                (
+                    "https://example.test/catalogue",
+                    (("a", "cl"), ("cl", "CL1"), ("sp", "WNyf"), ("ai", "1")),
+                ): '<a href="?a=d&amp;d=WNyf19510101">1</a>',
+                (
+                    "https://example.test/catalogue",
+                    (("a", "d"), ("d", "WNyf19510101")),
+                ): (
                     "var documentOID = 'WNyf19510101'; "
                     "var pageImageSizes = { '1.1':{'w':10,'h':20} };"
                 ),
@@ -115,17 +119,26 @@ class SourceAdapterTest(unittest.TestCase):
 
 
 class _FakeHttpClient:
-    def __init__(self, responses_by_url: dict[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        responses_by_request: dict[tuple[str, tuple[tuple[str, str], ...]], str]
+        | None = None,
+    ) -> None:
         self.closed = False
-        self.responses_by_url = responses_by_url or {}
-        self.requests: list[tuple[str, str]] = []
+        self.responses_by_request = responses_by_request or {}
+        self.requests: list[tuple[str, str, tuple[tuple[str, str], ...]]] = []
 
-    def fetch_text(self, url: str, *, encoding: str) -> str:
-        self.requests.append((url, encoding))
+    def fetch_text(
+        self, url: str, *, encoding: str, query_params=None
+    ) -> str:
+        query = tuple((query_params or {}).items())
+        self.requests.append((url, encoding, query))
         try:
-            return self.responses_by_url[url]
+            return self.responses_by_request[(url, query)]
         except KeyError as error:
-            raise AssertionError(f"No HTTP response configured for {url!r}") from error
+            raise AssertionError(
+                f"No HTTP response configured for {url!r} and {query!r}"
+            ) from error
 
     def close(self) -> None:
         self.closed = True

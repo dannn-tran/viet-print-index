@@ -6,7 +6,7 @@ import threading
 import time
 import urllib.parse
 from typing import BinaryIO
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -110,6 +110,7 @@ class HttpTransport(Protocol):
         method: str,
         url: str,
         *,
+        fields: Mapping[str, str] | None,
         retries: bool,
         preload_content: bool,
     ) -> urllib3.BaseHTTPResponse:
@@ -134,12 +135,14 @@ class HttpClient:
         self._transport = transport
         self._scheduler = scheduler
 
-    def fetch_bytes(self, url: str) -> bytes:
+    def fetch_bytes(
+        self, url: str, *, query_params: Mapping[str, str] | None = None
+    ) -> bytes:
         encoded_url = _encode_url(url)
         retry = self._retry_policy_factory.create()
         while True:
             try:
-                response = self._request_once(encoded_url)
+                response = self._request_once(encoded_url, query_params=query_params)
             except HTTPError as error:
                 retry = _retry_after_error(retry, encoded_url, error)
                 continue
@@ -150,7 +153,13 @@ class HttpClient:
                 continue
             return _response_data(url, response)
 
-    def fetch_to(self, url: str, output: BinaryIO) -> int:
+    def fetch_to(
+        self,
+        url: str,
+        output: BinaryIO,
+        *,
+        query_params: Mapping[str, str] | None = None,
+    ) -> int:
         """Stream one response into a seekable binary output and return its size.
 
         A failed streaming attempt is removed from ``output`` before retrying,
@@ -161,7 +170,11 @@ class HttpClient:
         retry = self._retry_policy_factory.create()
         while True:
             try:
-                response = self._request_once(encoded_url, preload_content=False)
+                response = self._request_once(
+                    encoded_url,
+                    query_params=query_params,
+                    preload_content=False,
+                )
             except HTTPError as error:
                 retry = _retry_after_error(retry, encoded_url, error)
                 continue
@@ -192,17 +205,31 @@ class HttpClient:
             return size_bytes
 
     def _request_once(
-        self, url: str, *, preload_content: bool = True
+        self,
+        url: str,
+        *,
+        query_params: Mapping[str, str] | None = None,
+        preload_content: bool = True,
     ) -> urllib3.BaseHTTPResponse:
         """Make one rate-gated GET attempt; retry policy remains explicit above."""
         self._scheduler.wait_for_start()
         return self._transport.request(
-            "GET", url, retries=False, preload_content=preload_content
+            "GET",
+            url,
+            fields=query_params,
+            retries=False,
+            preload_content=preload_content,
         )
 
-    def fetch_text(self, url: str, *, encoding: str) -> str:
+    def fetch_text(
+        self,
+        url: str,
+        *,
+        encoding: str,
+        query_params: Mapping[str, str] | None = None,
+    ) -> str:
         """Fetch and decode a response using the caller's content encoding."""
-        data = self.fetch_bytes(url)
+        data = self.fetch_bytes(url, query_params=query_params)
         return data.decode(encoding, errors="replace")
 
     def close(self) -> None:

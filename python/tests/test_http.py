@@ -61,8 +61,47 @@ class RequestSchedulerTest(unittest.TestCase):
             client.fetch_text("https://example.test/issue", encoding="latin-1"),
             "café",
         )
-        transport.request.assert_called_once()
+        transport.request.assert_called_once_with(
+            "GET",
+            "https://example.test/issue",
+            fields=None,
+            retries=False,
+            preload_content=True,
+        )
         scheduler.wait_for_start.assert_called_once_with()
+        response.release_conn.assert_called_once_with()
+
+    def test_text_request_passes_query_params_to_transport(self) -> None:
+        response = Mock(status=200, headers={}, data=b"ok")
+        transport = Mock()
+        transport.request.return_value = response
+        client = HttpClient(
+            retry_policy_factory=RetryPolicyFactory(
+                max_attempts=1,
+                backoff_factor=0.0,
+                backoff_max_seconds=0.0,
+                backoff_jitter_seconds=0.0,
+            ),
+            transport=transport,
+            scheduler=Mock(),
+        )
+
+        self.assertEqual(
+            client.fetch_text(
+                "https://example.test/catalogue",
+                encoding="utf-8",
+                query_params={"a": "cl", "sp": "W Nyf&"},
+            ),
+            "ok",
+        )
+
+        transport.request.assert_called_once_with(
+            "GET",
+            "https://example.test/catalogue",
+            fields={"a": "cl", "sp": "W Nyf&"},
+            retries=False,
+            preload_content=True,
+        )
         response.release_conn.assert_called_once_with()
 
     def test_streaming_download_writes_chunks_to_supplied_file(self) -> None:
@@ -89,7 +128,11 @@ class RequestSchedulerTest(unittest.TestCase):
         self.assertEqual(b"first second", data)
         self.assertEqual(len(data), size_bytes)
         transport.request.assert_called_once_with(
-            "GET", "https://example.test/asset.pdf", retries=False, preload_content=False
+            "GET",
+            "https://example.test/asset.pdf",
+            fields=None,
+            retries=False,
+            preload_content=False,
         )
         response.release_conn.assert_called_once_with()
 
@@ -131,9 +174,11 @@ class RequestSchedulerTest(unittest.TestCase):
 class HttpClientStreamingIntegrationTest(unittest.TestCase):
     def test_local_server_sends_asset__then_streams_response_to_file(self) -> None:
         body = b"first chunk\nsecond chunk\n"
+        request_paths: list[str] = []
 
         class AssetHandler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
+                request_paths.append(self.path)
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -160,7 +205,9 @@ class HttpClientStreamingIntegrationTest(unittest.TestCase):
         try:
             with tempfile.TemporaryFile() as output:
                 size_bytes = client.fetch_to(
-                    f"http://127.0.0.1:{server.server_port}/asset.pdf", output
+                    f"http://127.0.0.1:{server.server_port}/asset.pdf",
+                    output,
+                    query_params={"sp": "W Nyf&"},
                 )
                 output.seek(0)
                 downloaded = output.read()
@@ -172,3 +219,4 @@ class HttpClientStreamingIntegrationTest(unittest.TestCase):
 
         self.assertEqual(body, downloaded)
         self.assertEqual(len(body), size_bytes)
+        self.assertEqual(request_paths, ["/asset.pdf?sp=W+Nyf%26"])

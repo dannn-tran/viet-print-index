@@ -15,12 +15,8 @@ from vpi_jobs.transfers.download import (
 )
 
 
-class DownloadOnlyClient(AssetDownloadClient, Protocol):
+class DownloadOnlyClient(AssetDownloadClient, DiscoveryHttpClient, Protocol):
     """Caller-owned HTTP client used by both discovery and download."""
-
-    def fetch_text(self, url: str, *, encoding: str) -> str:
-        """Fetch and decode one source index page."""
-        ...
 
 
 @dataclass(frozen=True)

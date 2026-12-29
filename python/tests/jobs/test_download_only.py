@@ -25,7 +25,7 @@ class _FakeHttpClient:
         self.text_requests: list[str] = []
         self.byte_requests: list[str] = []
 
-    def fetch_text(self, url: str, *, encoding: str) -> str:
+    def fetch_text(self, url: str, *, encoding: str, query_params=None) -> str:
         self.text_requests.append(url)
         return self.page
 
