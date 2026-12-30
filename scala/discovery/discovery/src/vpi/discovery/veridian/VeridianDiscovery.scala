@@ -1,4 +1,4 @@
-package vpi.discovery
+package vpi.discovery.veridian
 
 import cats.syntax.all.*
 import cats.effect.Async
@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import sttp.model.Uri
+import vpi.discovery.SttpHttp
 
 final class VeridianDiscovery[F[_]: Async](client: VeridianClient[F], imageServerUri: Uri):
 

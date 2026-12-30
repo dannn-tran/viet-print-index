@@ -9,7 +9,12 @@ import java.nio.file.{FileAlreadyExistsException, Files, Path, StandardCopyOptio
 import java.time.LocalDate
 import sttp.client3.*
 import sttp.model.Uri
-import vpi.discovery.{VeridianDiscovery, VeridianDiscoveryError, VeridianIssue, VeridianPage}
+import vpi.discovery.veridian.{
+  VeridianDiscovery,
+  VeridianDiscoveryError,
+  VeridianIssue,
+  VeridianPage,
+}
 
 final class VeridianDownloadJob[F[_]: Async](
     discovery: VeridianDiscovery[F],

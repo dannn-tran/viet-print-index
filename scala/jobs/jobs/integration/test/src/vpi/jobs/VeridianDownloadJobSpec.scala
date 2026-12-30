@@ -9,7 +9,7 @@ import sttp.client3.*
 import sttp.client3.impl.cats.implicits.*
 import sttp.client3.testing.SttpBackendStub
 import sttp.model.StatusCode
-import vpi.discovery.{VeridianClient, VeridianDiscovery}
+import vpi.discovery.veridian.{VeridianClient, VeridianDiscovery}
 
 final class VeridianDownloadJobSpec extends FunSuite:
   test("downloads discovered pages under publication issue paths"):

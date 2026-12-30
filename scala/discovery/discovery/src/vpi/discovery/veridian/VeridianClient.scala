@@ -1,9 +1,10 @@
-package vpi.discovery
+package vpi.discovery.veridian
 
 import java.nio.charset.StandardCharsets
 import cats.effect.Async
 import sttp.client3.*
 import sttp.model.Uri
+import vpi.discovery.SttpHttp
 
 trait VeridianClient[F[_]]:
   def fetchCatalogueHtml(titleId: String): F[Response[Either[String, String]]]

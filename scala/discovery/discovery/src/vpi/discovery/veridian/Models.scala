@@ -1,4 +1,4 @@
-package vpi.discovery
+package vpi.discovery.veridian
 
 import java.time.LocalDate
 
