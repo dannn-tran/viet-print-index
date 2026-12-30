@@ -8,20 +8,20 @@ files to durable storage.
 
 The workflow depends on three capabilities: `PipelineState`,
 `OcrBatchSubmitter`, and `OcrOutputStorage`. `JsonlPipelineState` provides the
-append-only event log and replayable projection. The application boundary owns
-construction and lifetime of the Google Vision and GCS clients and supplies
-the corresponding adapters. This package does not poll Vision or retry
-submissions. If a prior submission started but its response was not recorded,
-a later pass raises `OcrSubmissionNeedsReconciliation` before submitting more
-work.
+append-only event log and replayable projection. `VpiOcrBatchSubmitter` adapts
+the `vpi-ocr` package, while `GoogleCloudOcrStorage` adapts the GCS Java client.
+The application boundary owns construction and lifetime of both clients. This
+package does not poll Vision or retry submissions. If a prior submission
+started but its response was not recorded, a later pass raises
+`OcrSubmissionNeedsReconciliation` before submitting more work.
 
 ## Build and test
 
-From this directory, with JDK 11+ and Mill 1.1.6:
+From `scala/`, with JDK 11+ and Mill 1.1.6:
 
 ```sh
-mill __.compile
-mill __.test
+mill jobs.compile
+mill jobs.test
 ```
 
 ## Workflow
