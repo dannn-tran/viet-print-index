@@ -1,0 +1,39 @@
+# vpi-jobs (Scala)
+
+Scala implementation of the `files-to-ocr` workflow core from Python
+`vpi-jobs`. This first slice selects already-normalized image assets, stages
+local inputs when needed, records submission intent before calling Vision,
+checks for output objects on a later pass, and safely publishes downloaded JSON
+files to durable storage.
+
+The workflow depends on three capabilities: `PipelineState`,
+`OcrBatchSubmitter`, and `OcrOutputStorage`. `JsonlPipelineState` provides the
+append-only event log and replayable projection. The application boundary owns
+construction and lifetime of the Google Vision and GCS clients and supplies
+the corresponding adapters. This package does not poll Vision or retry
+submissions. If a prior submission started but its response was not recorded,
+a later pass raises `OcrSubmissionNeedsReconciliation` before submitting more
+work.
+
+## Build and test
+
+From this directory, with JDK 11+ and Mill 1.1.6:
+
+```sh
+mill __.compile
+mill __.test
+```
+
+## Workflow
+
+`FilesToOcrJob.execute` runs three sequential stages:
+
+1. Select up to `maxItems` normalized images and submit them in configured
+   batches. Local images are uploaded to temporary GCS input staging first.
+2. List output objects for submitted prefixes once and record available output.
+3. Download available JSON to a temporary directory and atomically publish it
+   under the configured durable OCR prefix. Existing files are kept.
+
+Batch size defaults to 100 images. Vision output batch size is owned by the
+`vpi-ocr` package. Durable output transfer and temporary GCS staging are
+separate from OCR submission.
