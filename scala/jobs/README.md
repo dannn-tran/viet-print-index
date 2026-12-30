@@ -6,6 +6,13 @@ local inputs when needed, records submission intent before calling Vision,
 checks for output objects on a later pass, and safely publishes downloaded JSON
 files to durable storage.
 
+The integration source also contains `VeridianDownloadJob`, which composes the
+concrete `VeridianDiscovery` workflow with an sttp backend. It streams one
+discovery result at a time and downloads each issue's pages beneath
+`<destination>/<publicationId>/issues/<issueId>/pages/`. Existing page files
+are kept. Discovery errors are emitted as values; HTTP, transport, and local
+filesystem failures use the effect error channel.
+
 The workflow depends on three capabilities: `PipelineState`,
 `OcrBatchSubmitter`, and `OcrOutputStorage`. `JsonlPipelineState` provides the
 append-only event log and replayable projection. `VpiOcrBatchSubmitter` adapts
