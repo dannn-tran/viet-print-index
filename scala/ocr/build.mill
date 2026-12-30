@@ -1,0 +1,20 @@
+package build
+
+import mill._
+import mill.scalalib._
+
+object ocr extends ScalaModule {
+  def scalaVersion = "3.3.4"
+
+  override def mvnDeps = Task { Seq(
+    mvn"org.typelevel::cats-effect:3.5.7",
+    mvn"com.google.cloud:google-cloud-vision:3.96.0",
+  ) }
+
+  object test extends ScalaTests with TestModule.Munit {
+    override def mvnDeps = Task { Seq(
+      mvn"org.scalameta::munit:1.0.3",
+      mvn"org.typelevel::munit-cats-effect:2.0.0",
+    ) }
+  }
+}
