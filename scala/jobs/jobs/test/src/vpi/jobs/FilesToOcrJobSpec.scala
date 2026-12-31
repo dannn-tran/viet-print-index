@@ -1,6 +1,7 @@
 package vpi.jobs
 
 import cats.effect.IO
+import java.nio.file.Files
 import java.nio.file.Path
 import munit.CatsEffectSuite
 
@@ -12,21 +13,30 @@ final class FilesToOcrJobSpec extends CatsEffectSuite:
       trace,
     )
     val submitter = new FakeSubmitter(trace)
-    val storage = new FakeOutputStorage
-    val job = new FilesToOcrJob(
-      settings,
-      state,
-      submitter,
-      storage,
-    )
-
-    job.execute().map { result =>
-      assertEquals(trace.toVector, Vector("started", "vision", "submitted"))
-      assertEquals(submitter.batches.map(_._1), Vector(Vector("gs://archive/images/001.png")))
+    for
+      root <- IO.blocking(Files.createTempDirectory("vpi-ocr-input"))
+      result <- (for
+        _ <- IO.blocking {
+          Files.createDirectories(root.resolve("images"))
+          Files.write(root.resolve("images/001.png"), Array[Byte](1, 2, 3))
+        }
+        storage = new FakeOutputStorage(trace)
+        job = new FilesToOcrJob(settings(root), state, submitter, storage)
+        result <- job.execute()
+      yield result).guarantee(IO.blocking {
+        Files.deleteIfExists(root.resolve("images/001.png"))
+        Files.deleteIfExists(root.resolve("images"))
+        Files.deleteIfExists(root)
+      })
+    yield
+      assertEquals(trace.toVector, Vector("upload", "started", "vision", "submitted"))
+      assertEquals(
+        submitter.batches.map(_._1),
+        Vector(Vector("gs://archive/vpi-ocr/inputs/images/001.png")),
+      )
       assertEquals(result.submission, OcrSubmissionSummary(1))
       assertEquals(result.status, OcrStatusSummary(completed = 0, pending = 1))
       assertEquals(result.outputSync, OcrOutputSyncSummary(0, 0, Vector.empty))
-    }
 
   test("uncertain prior submission requires reconciliation before another Vision call"):
     val trace = scala.collection.mutable.ArrayBuffer.empty[String]
@@ -36,7 +46,12 @@ final class FilesToOcrJobSpec extends CatsEffectSuite:
       uncertain = Vector("pub/issue/001"),
     )
     val submitter = new FakeSubmitter(trace)
-    val job = new FilesToOcrJob(settings, state, submitter, new FakeOutputStorage)
+    val job = new FilesToOcrJob(
+      settings(Path.of("/tmp/vpi-ocr-input")),
+      state,
+      submitter,
+      new FakeOutputStorage(trace),
+    )
 
     job.execute().attempt.map { result =>
       assert(result.swap.toOption.exists(_.isInstanceOf[OcrSubmissionNeedsReconciliation]))
@@ -44,8 +59,9 @@ final class FilesToOcrJobSpec extends CatsEffectSuite:
       assertEquals(trace.toVector, Vector.empty)
     }
 
-  private val settings = FilesToOcrSettings(
-    target = GcsTarget("project", "archive", "ocr"),
+  private def settings(inputRoot: Path) = FilesToOcrSettings(
+    inputRoot = inputRoot,
+    gcsStaging = GcsStagingConfig("archive"),
     ocr = OcrConfig(languageHints = Vector("vi")),
     destination = Path.of("/tmp/vpi-ocr-output"),
     stagingDirectory = Path.of("/tmp/vpi-ocr-staging"),
@@ -106,8 +122,12 @@ private final class FakeSubmitter(trace: scala.collection.mutable.ArrayBuffer[St
     "operations/op-1"
   }
 
-private final class FakeOutputStorage extends OcrOutputStorage[IO]:
+private final class FakeOutputStorage(
+    trace: scala.collection.mutable.ArrayBuffer[String]
+) extends OcrOutputStorage[IO]:
   override def listOutputs(outputPrefixes: Vector[String]): IO[Map[String, Vector[String]]] =
     IO.pure(Map.empty)
-  override def upload(source: Path, destinationUri: String): IO[Unit] = IO.unit
+  override def upload(source: Path, destinationUri: String): IO[Unit] = IO {
+    trace += "upload"
+  }
   override def download(uri: String, destination: Path): IO[Unit] = IO.unit

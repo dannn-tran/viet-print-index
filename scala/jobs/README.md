@@ -1,8 +1,9 @@
 # vpi-jobs (Scala)
 
 Scala implementation of the `files-to-ocr` workflow core from Python
-`vpi-jobs`. This first slice selects already-normalized image assets, stages
-local inputs when needed, records submission intent before calling Vision,
+`vpi-jobs`. This first slice selects already-normalized image assets from a
+local root, uploads them to GCS staging, and records submission intent before
+calling Vision,
 checks for output objects on a later pass, and safely publishes downloaded JSON
 files to durable storage.
 
@@ -33,12 +34,13 @@ mill jobs.test
 
 ## Workflow
 
-`FilesToOcrJob.execute` runs three sequential stages:
+`FilesToOcrJob.execute` runs five sequential stages:
 
-1. Select up to `maxItems` normalized images and submit them in configured
-   batches. Local images are uploaded to temporary GCS input staging first.
-2. List output objects for submitted prefixes once and record available output.
-3. Download available JSON to a temporary directory and atomically publish it
+1. Select up to `maxItems` normalized images from the configured local root.
+2. Upload those local images to the configured GCS input staging prefix.
+3. Submit the staged GCS URIs to Vision in configured batches.
+4. List output objects for submitted prefixes once and record available output.
+5. Download available JSON to a temporary directory and atomically publish it
    under the configured durable OCR prefix. Existing files are kept.
 
 Batch size defaults to 100 images. Vision output batch size is owned by the

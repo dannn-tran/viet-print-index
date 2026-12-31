@@ -9,7 +9,6 @@ dependencies = [
     "urllib3>=2.0",
     "vpi-contracts",
     "vpi-discovery",
-    "vpi-ocr",
 ]
 
 [build-system]
@@ -19,7 +18,6 @@ build-backend = "uv_build"
 [tool.uv.sources]
 vpi-contracts = { workspace = true }
 vpi-discovery = { workspace = true }
-vpi-ocr = { workspace = true }
 
 [tool.uv.build-backend]
 module-name = "vpi_jobs"

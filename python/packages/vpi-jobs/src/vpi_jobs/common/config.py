@@ -23,7 +23,6 @@ from vpi_jobs.images.config import (
     ImageCalibrationSettings,
     ImageNormalizationSettings,
 )
-from vpi_jobs.ocr.config import OcrConfig, OcrSubmissionSettings
 from vpi_jobs.sources.config import (
     HttpRequestConfig,
     SourceDiscoverySettings,
@@ -37,7 +36,6 @@ class PipelineConfig:
     target: TargetStorage
     source: SourceConfig
     explode: ExplodeParams
-    ocr: OcrConfig
     http_requests: HttpRequestConfig = HttpRequestConfig()
     config_toml: str | None = None
 
@@ -62,10 +60,6 @@ class PipelineConfig:
         return ImageNormalizationSettings(self.target, self.explode)
 
     @property
-    def ocr_submission(self) -> "OcrSubmissionSettings":
-        return OcrSubmissionSettings(self.target, self.ocr)
-
-    @property
     def image_calibration(self) -> "ImageCalibrationSettings":
         return ImageCalibrationSettings(self.publication.id)
 
@@ -86,7 +80,6 @@ def load_config_text(raw_toml: str) -> PipelineConfig:
         target=_parse_target(_required_table(raw, "target")),
         source=_parse_source(_optional_table(raw, "source")),
         explode=_parse_explode(_optional_table(raw, "explode")),
-        ocr=_parse_ocr(_optional_table(raw, "ocr")),
         http_requests=_parse_http_requests(_optional_table(raw, "http_requests")),
         config_toml=raw_toml,
     )
@@ -113,9 +106,6 @@ def _parse_target(raw: Mapping[str, object]) -> TargetStorage:
                 images_prefix=_required_string(raw, "images_prefix", "target").rstrip(
                     "/"
                 ),
-                ocr_output_prefix=_required_string(
-                    raw, "ocr_output_prefix", "target"
-                ).rstrip("/"),
             )
         case "local":
             return LocalTarget(
@@ -126,12 +116,6 @@ def _parse_target(raw: Mapping[str, object]) -> TargetStorage:
                     raw.get("images_prefix"), "target.images_prefix"
                 )
                 or "images",
-                ocr_output_prefix=(
-                    _optional_string(
-                        raw.get("ocr_output_prefix"), "target.ocr_output_prefix"
-                    )
-                    or "ocr"
-                ),
             )
         case _:
             raise ValueError(
@@ -187,22 +171,6 @@ def _parse_explode(raw: Mapping[str, object]) -> ExplodeParams:
         ),
         no_text=_parse_bool(raw.get("no_text", False), "explode.no_text"),
         dpi=_parse_int(raw.get("dpi", 300), "explode.dpi"),
-    )
-
-
-def _parse_ocr(raw: Mapping[str, object]) -> OcrConfig:
-    staging_prefix = _optional_string(raw.get("staging_prefix"), "ocr.staging_prefix")
-    return OcrConfig(
-        language_hints=_parse_strings(
-            raw.get("language_hints", ()), "ocr.language_hints"
-        ),
-        staging_project=_optional_string(
-            raw.get("staging_project"), "ocr.staging_project"
-        ),
-        staging_bucket=_optional_string(
-            raw.get("staging_bucket"), "ocr.staging_bucket"
-        ),
-        staging_prefix="vpi-ocr" if staging_prefix is None else staging_prefix,
     )
 
 

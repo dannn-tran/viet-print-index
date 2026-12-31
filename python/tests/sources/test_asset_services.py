@@ -17,7 +17,6 @@ from vpi_jobs.common.config import (
     WebPagePdfSource,
 )
 from vpi_jobs.images.config import ExplodeParams
-from vpi_jobs.ocr.config import OcrConfig
 from vpi_jobs.sources.factory import SourceItemProviderFactory
 from vpi_jobs.sources.discover import SourceAssetDiscoveryService, SourceItemAssetMapper
 from vpi_jobs.images.normalize import ImageNormalizationService
@@ -27,10 +26,9 @@ class AssetDiscoveryTest(unittest.TestCase):
     def test_rejects_unknown_source_item_kind(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig(id="pub", name="Publication"),
-            target=GcsTarget("project", "bucket", "pub/pdf", "pub/images", "pub/ocr"),
+            target=GcsTarget("project", "bucket", "pub/pdf", "pub/images"),
             source=UrlListPdfSource(urls=()),
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
             config_toml="unknown-kind-test",
         )
 
@@ -40,10 +38,9 @@ class AssetDiscoveryTest(unittest.TestCase):
     def test_pdf_document_identity_uses_decoded_file_stem(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig(id="doi-moi", name="Đời Mới"),
-            target=GcsTarget("project", "bucket", "doi-moi/pdf", "doi-moi/images", "doi-moi/ocr"),
+            target=GcsTarget("project", "bucket", "doi-moi/pdf", "doi-moi/images"),
             source=WebPagePdfSource(page_url="https://example.test/index"),
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
             config_toml="pdf-identity-test",
         )
 
@@ -56,10 +53,9 @@ class AssetDiscoveryTest(unittest.TestCase):
     def test_native_image_materialization_never_writes_another_object(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig(id="cuu-quoc", name="Cứu Quốc"),
-            target=GcsTarget("project", "bucket", "cuu-quoc/pdf", "cuu-quoc/images", "cuu-quoc/ocr"),
+            target=GcsTarget("project", "bucket", "cuu-quoc/pdf", "cuu-quoc/images"),
             source=VeridianSource("https://example.test/catalogue", "https://example.test/images", "WNyf", date(1945, 9, 1), date(1955, 4, 30)),
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
             config_toml="native-image-test",
         )
         asset = ImageAsset("cuu-quoc", "issue-001", "001", "https://example.test/001.jpg", "cuu-quoc/images/issue-001/001.jpg")
@@ -86,10 +82,9 @@ class AssetDiscoveryTest(unittest.TestCase):
     def test_native_image_path_prefers_human_issue_label(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig(id="cuu-quoc", name="Cứu Quốc"),
-            target=GcsTarget("project", "bucket", "cuu-quoc/pdf", "cuu-quoc/images", "cuu-quoc/ocr"),
+            target=GcsTarget("project", "bucket", "cuu-quoc/pdf", "cuu-quoc/images"),
             source=VeridianSource("https://example.test/catalogue", "https://example.test/images", "WNyf", date(1945, 9, 1), date(1955, 4, 30)),
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
             config_toml="issue-label-test",
         )
         item = Mock(kind="image", issue_id="WNyf19450905", issue_label="1945-09-05_WNyf19450905", page_id="001", source_url="https://example.test/001.jpg", width=10, height=20)
@@ -101,10 +96,9 @@ class AssetDiscoveryTest(unittest.TestCase):
     def test_discovery_does_not_overwrite_existing_event_state(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig(id="doi-moi", name="Đời Mới"),
-            target=GcsTarget("project", "bucket", "doi-moi/pdf", "doi-moi/images", "doi-moi/ocr"),
+            target=GcsTarget("project", "bucket", "doi-moi/pdf", "doi-moi/images"),
             source=UrlListPdfSource(urls=("https://example.test/001.pdf",)),
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
             config_toml="discovery-dedupe-test",
         )
         with TemporaryDirectory() as directory:
@@ -120,10 +114,9 @@ class AssetDiscoveryTest(unittest.TestCase):
     def test_discovery_applies_limit_after_source_dispatch(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig(id="doi-moi", name="Đời Mới"),
-            target=GcsTarget("project", "bucket", "doi-moi/pdf", "doi-moi/images", "doi-moi/ocr"),
+            target=GcsTarget("project", "bucket", "doi-moi/pdf", "doi-moi/images"),
             source=UrlListPdfSource(urls=("https://example.test/001.pdf",)),
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
             config_toml="discovery-max-items-test",
         )
         source_items = [

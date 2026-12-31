@@ -19,7 +19,6 @@ class GcsTarget:
     bucket: str
     pdf_prefix: str
     images_prefix: str
-    ocr_output_prefix: str
     type: Literal["gcs"] = "gcs"
 
 
@@ -30,7 +29,6 @@ class LocalTarget:
     root: str = "."
     pdf_prefix: str = "pdf"
     images_prefix: str = "images"
-    ocr_output_prefix: str = "ocr"
     type: Literal["local"] = "local"
 
 

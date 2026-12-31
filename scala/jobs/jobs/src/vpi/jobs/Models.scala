@@ -7,7 +7,7 @@ final case class ImageAsset(
     issueId: String,
     pageId: String,
     sourceUrl: String,
-    targetPath: String,
+    relativePath: String,
     width: Option[Int] = None,
     height: Option[Int] = None,
     issueLabel: Option[String] = None,
@@ -16,27 +16,17 @@ final case class ImageAsset(
 ):
   def key: String = s"$publicationId/$issueId/$pageId"
 
-sealed trait TargetStorage
-final case class LocalTarget(root: Path, ocrOutputPrefix: String = "ocr")
-    extends TargetStorage
-final case class GcsTarget(
-    project: String,
-    bucket: String,
-    ocrOutputPrefix: String,
-) extends TargetStorage
+final case class OcrConfig(languageHints: Vector[String] = Vector.empty)
 
-final case class OcrConfig(
-    languageHints: Vector[String] = Vector.empty,
-    stagingProject: Option[String] = None,
-    stagingBucket: Option[String] = None,
-    stagingPrefix: String = "vpi-ocr",
-)
+final case class GcsStagingConfig(bucket: String, prefix: String = "vpi-ocr")
 
 final case class FilesToOcrSettings(
-    target: TargetStorage,
+    inputRoot: Path,
+    gcsStaging: GcsStagingConfig,
     ocr: OcrConfig,
     destination: Path,
     stagingDirectory: Path,
+    ocrOutputPrefix: String = "ocr",
     inputBatchSize: Int = 100,
 )
 

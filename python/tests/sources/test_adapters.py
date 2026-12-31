@@ -12,7 +12,6 @@ from vpi_jobs.common.config import (
 )
 from vpi_jobs.images.config import ExplodeParams
 from vpi_jobs.http import HttpClientFactory, _encode_url
-from vpi_jobs.ocr.config import OcrConfig
 from vpi_jobs.sources.config import HttpRequestConfig
 from vpi_jobs.sources.factory import SourceItemProviderFactory
 
@@ -57,10 +56,9 @@ class SourceAdapterTest(unittest.TestCase):
 
         pipeline_config = PipelineConfig(
             publication=PublicationConfig("pub", "Publication"),
-            target=GcsTarget("project", "bucket", "pub/pdf", "pub/images", "pub/ocr"),
+            target=GcsTarget("project", "bucket", "pub/pdf", "pub/images"),
             source=config,
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
         )
 
         with HttpClientFactory(pipeline_config.http_requests) as http_client_factory:
@@ -78,7 +76,7 @@ class SourceAdapterTest(unittest.TestCase):
     def test_factory_opens_and_closes_http_only_for_network_discovery(self) -> None:
         config = PipelineConfig(
             publication=PublicationConfig("pub", "Publication"),
-            target=GcsTarget("project", "bucket", "pub/pdf", "pub/images", "pub/ocr"),
+            target=GcsTarget("project", "bucket", "pub/pdf", "pub/images"),
             source=VeridianSource(
                 "https://example.test/catalogue",
                 "https://example.test/images",
@@ -87,7 +85,6 @@ class SourceAdapterTest(unittest.TestCase):
                 date(1951, 1, 31),
             ),
             explode=ExplodeParams(),
-            ocr=OcrConfig(),
         )
         http = _FakeHttpClient(
             {

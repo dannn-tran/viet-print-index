@@ -91,7 +91,7 @@ private[jobs] def imageAssetJson(asset: ImageAsset): Json =
     "issue_id" -> Json.fromString(asset.issueId),
     "page_id" -> Json.fromString(asset.pageId),
     "source_url" -> Json.fromString(asset.sourceUrl),
-    "target_path" -> Json.fromString(asset.targetPath),
+    "relative_path" -> Json.fromString(asset.relativePath),
     "width" -> asset.width.fold(Json.Null)(Json.fromInt),
     "height" -> asset.height.fold(Json.Null)(Json.fromInt),
     "issue_label" -> asset.issueLabel.fold(Json.Null)(Json.fromString),
@@ -108,7 +108,7 @@ private[jobs] def imageAssetFromJson(value: Json): Either[String, ImageAsset] =
     issueId <- cursor.get[String]("issue_id").leftMap(_.getMessage)
     pageId <- cursor.get[String]("page_id").leftMap(_.getMessage)
     sourceUrl <- cursor.get[String]("source_url").leftMap(_.getMessage)
-    targetPath <- cursor.get[String]("target_path").leftMap(_.getMessage)
+    relativePath <- cursor.get[String]("relative_path").leftMap(_.getMessage)
     width <- cursor.get[Option[Int]]("width").leftMap(_.getMessage)
     height <- cursor.get[Option[Int]]("height").leftMap(_.getMessage)
     issueLabel <- cursor.get[Option[String]]("issue_label").leftMap(_.getMessage)
@@ -119,7 +119,7 @@ private[jobs] def imageAssetFromJson(value: Json): Either[String, ImageAsset] =
     issueId,
     pageId,
     sourceUrl,
-    targetPath,
+    relativePath,
     width,
     height,
     issueLabel,

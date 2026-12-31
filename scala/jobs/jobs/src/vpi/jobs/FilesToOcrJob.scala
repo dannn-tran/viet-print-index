@@ -16,51 +16,56 @@ final class FilesToOcrJob[F[_]: Async](
     storage: OcrOutputStorage[F],
 ):
   require(settings.inputBatchSize > 0, "inputBatchSize must be positive")
-  private val staging = resolveStagingLocation(settings.target, settings.ocr)
+  private val staging = resolveStagingLocation(settings.gcsStaging, settings.ocrOutputPrefix)
     .fold(throw _, identity)
 
   def execute(maxItems: Option[Int] = None): F[FilesToOcrJobResult] =
     maxItems.foreach(limit => require(limit >= 0, "maxItems must not be negative"))
     for
-      submission <- submitNormalizedImages(maxItems)
+      selected <- selectNormalizedImages(maxItems)
+      staged <- uploadLocalInputsToGcs(selected)
+      submission <- submitUploadedInputs(staged, selected.size)
       status <- checkOutputs
       outputSync <- syncOutputs
     yield FilesToOcrJobResult(submission, status, outputSync)
 
-  private def submitNormalizedImages(maxItems: Option[Int]): F[OcrSubmissionSummary] =
+  private def selectNormalizedImages(maxItems: Option[Int]): F[Vector[ImageAsset]] =
     for
       uncertain <- state.uncertainOcrAssetKeys
       _ <- if uncertain.nonEmpty then
         Async[F].raiseError[Unit](OcrSubmissionNeedsReconciliation(uncertain))
       else Async[F].unit
       images <- state.normalizedImages
-      selected = maxItems.fold(images)(images.take)
-      staged <- Stream.emits(selected).covary[F].evalMap(imageInput).compile.toVector
-      distinct = staged.distinctBy(_._1)
-      _ <- Stream.emits(distinct.grouped(settings.inputBatchSize).toVector)
-        .covary[F]
-        .evalMap(submitBatch)
-        .compile
-        .drain
-    yield OcrSubmissionSummary(selected.size)
+    yield maxItems.fold(images)(images.take)
 
-  private def imageInput(asset: ImageAsset): F[(String, ImageAsset)] =
-    settings.target match
-      case GcsTarget(_, bucket, _) =>
-        Async[F].pure(s"gs://$bucket/${asset.targetPath}" -> asset)
-      case LocalTarget(root, _) =>
-        val objectName = s"${staging.inputPrefix}/${asset.targetPath}"
-        val uri = s"gs://${staging.bucket}/$objectName"
-        Async[F].blocking(resolveLocalPath(root, asset.targetPath))
-          .flatMap(source => storage.upload(source, uri).as(uri -> asset))
+  private def uploadLocalInputsToGcs(
+      images: Vector[ImageAsset]
+  ): F[Vector[StagedImage]] =
+    Stream.emits(images.distinctBy(_.relativePath)).covary[F].evalMap { asset =>
+      val objectName = s"${staging.inputPrefix}/${asset.relativePath}"
+      val uri = s"gs://${staging.bucket}/$objectName"
+      Async[F].blocking(resolveLocalPath(settings.inputRoot, asset.relativePath))
+        .flatMap(source => storage.upload(source, uri).as(StagedImage(uri, asset)))
+    }.compile.toVector
 
-  private def submitBatch(batch: Vector[(String, ImageAsset)]): F[Unit] =
+  private def submitUploadedInputs(
+      staged: Vector[StagedImage],
+      selectedCount: Int,
+  ): F[OcrSubmissionSummary] =
+    Stream.emits(staged.grouped(settings.inputBatchSize).toVector)
+      .covary[F]
+      .evalMap(submitBatch)
+      .compile
+      .drain
+      .as(OcrSubmissionSummary(selectedCount))
+
+  private def submitBatch(batch: Vector[StagedImage]): F[Unit] =
     val submissionId = UUID.randomUUID().toString.replace("-", "")
-    val assetKeys = batch.map(_._2.key)
+    val assetKeys = batch.map(_.asset.key)
     val prefix = s"gs://${staging.bucket}/${staging.outputPrefix}/jobs/$submissionId/batch_0/"
     for
       _ <- state.recordSubmissionStarted(assetKeys, submissionId, prefix)
-      operationName <- submitter.submit(batch.map(_._1), prefix, settings.ocr.languageHints)
+      operationName <- submitter.submit(batch.map(_.uri), prefix, settings.ocr.languageHints)
       _ <- state.recordJobSubmitted(assetKeys, operationName, prefix)
     yield ()
 
@@ -179,6 +184,8 @@ final class FilesToOcrJob[F[_]: Async](
 private final case class RelativeOutputPath(parts: Vector[String]):
   def fileName: String = parts.last
 
+private final case class StagedImage(uri: String, asset: ImageAsset)
+
 private final case class StagingDetails(
     bucket: String,
     inputPrefix: String,
@@ -187,39 +194,40 @@ private final case class StagingDetails(
 )
 
 private def resolveStagingLocation(
-    target: TargetStorage,
-    config: OcrConfig,
-): Either[IllegalArgumentException, StagingDetails] = target match
-  case GcsTarget(_, bucket, outputPrefix) =>
-    if bucket.nonEmpty && safeRelative(outputPrefix) then
-      Right(StagingDetails(bucket, s"$outputPrefix/inputs", outputPrefix, outputPrefix))
-    else Left(IllegalArgumentException("GCS bucket and OCR output prefix must be non-empty safe values"))
-  case LocalTarget(_, outputPrefix) =>
-    for
-      bucket <- config.stagingBucket.filter(_.nonEmpty)
-        .toRight(IllegalArgumentException("ocr.stagingBucket is required for a local target"))
-      _ <- config.stagingProject.filter(_.nonEmpty)
-        .toRight(IllegalArgumentException("ocr.stagingProject is required for a local target"))
-      _ <- Either.cond(
-        safeRelative(outputPrefix),
-        (),
-        IllegalArgumentException("local OCR output prefix must be a safe relative path"),
-      )
-      prefix = config.stagingPrefix.replaceAll("^/+|/+$", "")
-      _ <- Either.cond(
-        prefix.nonEmpty && safeRelative(prefix),
-        (),
-        IllegalArgumentException("ocr.stagingPrefix must be a safe relative path"),
-      )
-    yield StagingDetails(bucket, s"$prefix/inputs", s"$prefix/outputs", outputPrefix)
+    config: GcsStagingConfig,
+    ocrOutputPrefix: String,
+): Either[IllegalArgumentException, StagingDetails] =
+  for
+    _ <- Either.cond(
+      config.bucket.trim.nonEmpty,
+      (),
+      IllegalArgumentException("GCS staging bucket must not be empty"),
+    )
+    _ <- Either.cond(
+      safeRelative(config.prefix),
+      (),
+      IllegalArgumentException("GCS staging prefix must be a safe relative path"),
+    )
+    _ <- Either.cond(
+      safeRelative(ocrOutputPrefix),
+      (),
+      IllegalArgumentException("OCR output prefix must be a safe relative path"),
+    )
+    prefix = config.prefix.replaceAll("^/+|/+$", "")
+  yield StagingDetails(
+    config.bucket,
+    s"$prefix/inputs",
+    s"$prefix/outputs",
+    ocrOutputPrefix,
+  )
 
 private def resolveLocalPath(root: Path, relative: String): Path =
   val parts = relative.split("/", -1).toVector
   require(parts.nonEmpty && parts.forall(p => p.nonEmpty && p != "." && p != ".."),
-    s"OCR image path is unsafe: $relative")
+    s"Normalized image path is unsafe: $relative")
   val base = root.toRealPath()
   val resolved = parts.foldLeft(base) { (path, part) => path.resolve(part) }.toRealPath()
-  require(resolved.startsWith(base), s"OCR image path escapes local target: $relative")
+  require(resolved.startsWith(base), s"Normalized image path escapes its root: $relative")
   resolved
 
 private def safeRelative(value: String): Boolean =

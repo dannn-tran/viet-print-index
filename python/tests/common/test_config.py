@@ -12,14 +12,12 @@ from vpi_jobs.common.config import (
     VeridianSource,
     _parse_explode,
     _parse_http_requests,
-    _parse_ocr,
     _parse_source,
     _parse_target,
     _validate_config,
     load_config,
 )
 from vpi_jobs.images.config import ExplodeParams
-from vpi_jobs.ocr.config import OcrConfig
 from vpi_jobs.sources.config import HttpRequestConfig
 
 
@@ -66,24 +64,6 @@ class PipelineConfigTest(unittest.TestCase):
             ),
         )
 
-    def test_parse_ocr_reads_temporary_gcs_staging_settings(self) -> None:
-        self.assertEqual(
-            _parse_ocr(
-                {
-                    "language_hints": ["vi", "fr"],
-                    "staging_project": "vision-project",
-                    "staging_bucket": "temporary-vision",
-                    "staging_prefix": "jobs/ocr",
-                }
-            ),
-            OcrConfig(
-                language_hints=("vi", "fr"),
-                staging_project="vision-project",
-                staging_bucket="temporary-vision",
-                staging_prefix="jobs/ocr",
-            ),
-        )
-
     def test_loaded_config_carries_exact_toml(self) -> None:
         config_path = Path(__file__).resolve().parents[3] / "sources/nlv-cuu-quoc.toml"
         config = load_config(config_path)
@@ -107,8 +87,6 @@ class PipelineConfigTest(unittest.TestCase):
     def test_rejects_coercible_but_invalid_config_values(self) -> None:
         with self.assertRaisesRegex(ValueError, "explode.negate_png"):
             _parse_explode({"negate_png": "false"})
-        with self.assertRaisesRegex(ValueError, "ocr.language_hints"):
-            _parse_ocr({"language_hints": "vi"})
         with self.assertRaisesRegex(ValueError, "source.type"):
             _parse_source({"type": 1})
 
@@ -126,7 +104,6 @@ project = "project"
 bucket = "bucket"
 pdf_prefix = "pdf"
 images_prefix = "images"
-ocr_output_prefix = "ocr"
 [source]
 type = "veridian"
 veridian_base_url = "https://example.test/catalogue"
@@ -143,7 +120,7 @@ title_id = "WNyf"
             _validate_config(
                 PipelineConfig(
                     publication=PublicationConfig("pub", "Publication"),
-                    target=GcsTarget("project", "bucket", "pdf", "images", "ocr"),
+                    target=GcsTarget("project", "bucket", "pdf", "images"),
                     source=VeridianSource(
                         "https://example.test/catalogue",
                         "https://example.test/images",
@@ -152,6 +129,5 @@ title_id = "WNyf"
                         date(1951, 1, 1),
                     ),
                     explode=ExplodeParams(),
-                    ocr=OcrConfig(),
                 )
             )

@@ -11,9 +11,8 @@ APIs in their own job runner or application.
   perform them.
 - A job template composes operations into a reusable plan. A job run owns its
   execution state, sequencing, resume behavior, and policy such as polling.
-- A task should work on explicit inputs where practical. Downloading, preparing
-  files, OCR submission/status, and synchronizing raw outputs are separate
-  operations that a job template may compose.
+- A task should work on explicit inputs where practical. Downloading and image
+  preparation are separate operations that a job template may compose.
 
 ## Current focus
 
@@ -22,7 +21,6 @@ python/
   pyproject.toml
   uv.lock
   packages/vpi-discovery/      # site-specific source asset URL enumeration
-  packages/vpi-ocr/             # Vision batch submission and status capability
   packages/vpi-jobs/            # job templates/runs and transitional code
 ```
 
@@ -35,33 +33,22 @@ set of project boundaries and dependency relationships is still being
 redesigned; the rest of the current code layout should not be read as a
 settled target.
 
-`vpi-ocr` currently exposes `submit_batch()` and `get_operation_status()` as
-free functions that receive a caller-owned Vision client. Vision writes raw
-JSON to the supplied GCS prefix. GCS is intended as temporary staging; the
-durable archive is the user's local or external drive. `OcrOutputSyncService`
-copies completed JSON objects with `gcloud storage cp`, downloads
-them under a separate temporary staging directory, and publishes completed
-files under the durable OCR prefix in the requested local destination. For a
-local target, `[ocr] staging_project`, `staging_bucket`, and `staging_prefix`
-configure temporary Vision input and output. Existing local output files are
-skipped. GCS object cleanup is not automatic.
+The OCR workflow is implemented in Scala under `scala/jobs` and `scala/ocr`.
 
 ## Provisional job layout
 
-This workspace is focused on source discovery/download and OCR generation.
+This workspace is focused on source discovery and download.
 Catalogue management and search indexing are a separate architectural concern
 and should be independently replaceable. `vpi-jobs` returns typed source and
 page metadata with download outcomes; it does not persist to an archive
-catalogue or depend on a search backend. The files-to-OCR template composes
-local image staging, Vision submission, one status check, and output sync.
-Run-state orchestration remains scaffolding.
+catalogue or depend on a search backend. Run-state orchestration remains
+scaffolding.
 
 ```text
 packages/vpi-jobs/src/vpi_jobs/
   templates/
     download_only.py     # web-page PDF discovery → local download
     download_veridian.py # Veridian issue/page discovery → local download
-    files_to_ocr.py       # discovery → preparation → OCR → output sync
   runs/
     models.py             # JobRun, StepRun, and status records
     service.py            # execute and resume a JobRun
@@ -69,10 +56,6 @@ packages/vpi-jobs/src/vpi_jobs/
     store.py              # durable persistence boundary, if needed
   transfers/
     download.py           # explicit source URLs → local destination
-    gcs_staging.py        # temporary Vision input/output staging
-  ocr/
-    output_storage.py    # GCS listing and gcloud upload/download for OCR staging
-    sync.py              # staged publication to local storage
 ```
 
 `run_download_only()` takes a source-page URL, destination directory, and
@@ -94,7 +77,7 @@ The durable catalogue and search system will own persistence and indexing of
 that metadata. The handoff format between the producer and catalogue is not
 settled yet.
 
-The job run will create and close concrete HTTP and Vision clients. The
+The job run will create and close concrete HTTP clients. The
 durable-state design is still open: a persisted finite-state snapshot may be
 enough; an event ledger needs a concrete history or replay requirement.
 
@@ -105,7 +88,6 @@ Run the Python test suites from this directory:
 ```sh
 uv run python -m unittest discover -s tests
 uv run python -m unittest discover -s packages/vpi-discovery/tests
-uv run python -m unittest discover -s packages/vpi-ocr/tests
 uv run python -m unittest discover -s packages/vpi-contracts/tests
 uv run ruff check packages tests
 ```
