@@ -2,11 +2,11 @@ import unittest
 
 from google.api_core import exceptions as google_exceptions
 from vpi_contracts.assets import PdfAsset
-from vpi_jobs.ledger.events import failed, source_fetched
-from vpi_jobs.http import HttpStatusError, TransientHttpError
-from vpi_jobs.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _classify_failure, _summarize_fetches
-from vpi_jobs.images.normalize import _summarize_normalization
-from vpi_jobs.images.normalize import NormalizationSummary
+from document_helper.ledger.events import failed, source_fetched
+from document_helper.http import HttpStatusError, TransientHttpError
+from document_helper.sources.fetch import AlreadyPresent, Fetched, FetchFailed, _classify_failure, _summarize_fetches
+from document_helper.images.normalize import _summarize_normalization
+from document_helper.images.normalize import NormalizationSummary
 
 
 class WorkflowResultTest(unittest.TestCase):

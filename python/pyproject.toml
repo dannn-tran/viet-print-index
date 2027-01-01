@@ -1,10 +1,10 @@
 [project]
-name = "vpi-python-workspace"
+name = "document-helper-python-workspace"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "vpi-discovery",
-    "vpi-jobs",
+    "document-helper",
     "vpi-contracts",
 ]
 
@@ -18,12 +18,12 @@ package = false
 
 [tool.uv.sources]
 vpi-discovery = { workspace = true }
-vpi-jobs = { workspace = true }
+document-helper = { workspace = true }
 vpi-contracts = { workspace = true }
 
 [tool.uv.workspace]
 members = [
-    "packages/vpi-jobs",
+    "packages/document-helper",
     "packages/vpi-discovery",
     "packages/vpi-contracts",
 ]

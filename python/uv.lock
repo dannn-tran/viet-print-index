@@ -10,8 +10,8 @@ resolution-markers = [
 members = [
     "vpi-contracts",
     "vpi-discovery",
-    "vpi-jobs",
-    "vpi-python-workspace",
+    "document-helper",
+    "document-helper-python-workspace",
 ]
 
 [[package]]
@@ -427,9 +427,9 @@ dependencies = [
 requires-dist = [{ name = "vpi-contracts", editable = "packages/vpi-contracts" }]
 
 [[package]]
-name = "vpi-jobs"
+name = "document-helper"
 version = "0.1.0"
-source = { editable = "packages/vpi-jobs" }
+source = { editable = "packages/document-helper" }
 dependencies = [
     { name = "google-api-core" },
     { name = "google-cloud-storage" },
@@ -450,13 +450,13 @@ requires-dist = [
 ]
 
 [[package]]
-name = "vpi-python-workspace"
+name = "document-helper-python-workspace"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "vpi-contracts" },
     { name = "vpi-discovery" },
-    { name = "vpi-jobs" },
+    { name = "document-helper" },
 ]
 
 [package.dev-dependencies]
@@ -468,7 +468,7 @@ dev = [
 requires-dist = [
     { name = "vpi-contracts", editable = "packages/vpi-contracts" },
     { name = "vpi-discovery", editable = "packages/vpi-discovery" },
-    { name = "vpi-jobs", editable = "packages/vpi-jobs" },
+    { name = "document-helper", editable = "packages/document-helper" },
 ]
 
 [package.metadata.requires-dev]

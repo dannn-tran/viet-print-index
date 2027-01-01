@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import urllib3
 
-from vpi_jobs.http import (
+from document_helper.http import (
     HttpClient,
     RetryPolicyFactory,
     ThreadSafeRequestStartScheduler,

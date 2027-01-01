@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from vpi_jobs.ledger.events import (
+from document_helper.ledger.events import (
     configuration_bound,
     failed,
     image_inverted,
@@ -13,8 +13,8 @@ from vpi_jobs.ledger.events import (
     source_fetched,
     source_inverted,
 )
-from vpi_jobs.state import PipelineState
-from vpi_jobs.ledger.store import EventStore
+from document_helper.state import PipelineState
+from document_helper.ledger.store import EventStore
 from vpi_contracts.assets import ImageAsset
 from support import sample_pipeline_config
 

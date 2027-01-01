@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from datetime import date
 
-from vpi_jobs.common.config import (
+from document_helper.common.config import (
     GcsTarget,
     LocalTarget,
     PipelineConfig,
@@ -17,8 +17,8 @@ from vpi_jobs.common.config import (
     _validate_config,
     load_config,
 )
-from vpi_jobs.images.config import ExplodeParams
-from vpi_jobs.sources.config import HttpRequestConfig
+from document_helper.images.config import ExplodeParams
+from document_helper.sources.config import HttpRequestConfig
 
 
 class PipelineConfigTest(unittest.TestCase):

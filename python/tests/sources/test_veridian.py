@@ -3,8 +3,8 @@ from itertools import islice
 import unittest
 from unittest.mock import patch
 
-from vpi_jobs.common.config import VeridianSource
-from vpi_jobs.sources.veridian import Issue, iter_source_items_from_veridian, _issues_from_catalogue_html, _page_image_url, _parse_pages
+from document_helper.common.config import VeridianSource
+from document_helper.sources.veridian import Issue, iter_source_items_from_veridian, _issues_from_catalogue_html, _page_image_url, _parse_pages
 
 
 class VeridianParsingTest(unittest.TestCase):
@@ -26,7 +26,7 @@ class VeridianParsingTest(unittest.TestCase):
         <a href="?a=d&amp;d=Other19510101&amp;e=x">other title</a>
         <a href="?a=d&amp;d=WNyf19511301&amp;e=x">invalid date</a>
         """
-        with patch("vpi_jobs.sources.veridian.logger.warning") as warning:
+        with patch("document_helper.sources.veridian.logger.warning") as warning:
             issues = _issues_from_catalogue_html(catalogue_html, "WNyf")
 
         self.assertEqual(issues, [Issue("WNyf19510101", date(1951, 1, 1))])

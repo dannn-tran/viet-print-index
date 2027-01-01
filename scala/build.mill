@@ -37,8 +37,8 @@ object ocr extends VpiModule {
   object test extends Tests
 }
 
-object jobs extends VpiModule {
-  override def moduleDir = super.moduleDir / "jobs"
+object documentHelper extends VpiModule {
+  override def moduleDir = super.moduleDir / "document-helper"
   override def moduleDeps = Seq(discovery, ocr)
   override def sources = Task.Sources(moduleDir / "src", moduleDir / "integration" / "src")
   override def mvnDeps = Task { Seq(
@@ -50,8 +50,8 @@ object jobs extends VpiModule {
   ) }
   object test extends Tests {
     override def sources = Task.Sources(
-      jobs.moduleDir / "test" / "src",
-      jobs.moduleDir / "integration" / "test" / "src",
+      documentHelper.moduleDir / "test" / "src",
+      documentHelper.moduleDir / "integration" / "test" / "src",
     )
   }
 }

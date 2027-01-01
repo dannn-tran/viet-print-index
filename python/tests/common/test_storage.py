@@ -1,8 +1,8 @@
 import tempfile
 import unittest
 
-from vpi_jobs.common.config import LocalTarget
-from vpi_jobs.common.storage import LocalTargetStore
+from document_helper.common.config import LocalTarget
+from document_helper.common.storage import LocalTargetStore
 
 
 class LocalTargetStoreTest(unittest.TestCase):

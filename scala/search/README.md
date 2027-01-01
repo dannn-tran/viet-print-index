@@ -1,4 +1,4 @@
-# viet-print-index / search
+# document-helper / search
 
 Scala 3 library for indexing and searching Google Cloud Vision OCR data from the Thanh Nghi newspaper archive into a SQLite FTS5 database.
 

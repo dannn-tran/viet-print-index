@@ -1,5 +1,5 @@
-from vpi_jobs.common.config import LocalPdfSource, LocalTarget, PipelineConfig, PublicationConfig
-from vpi_jobs.images.config import ExplodeParams
+from document_helper.common.config import LocalPdfSource, LocalTarget, PipelineConfig, PublicationConfig
+from document_helper.images.config import ExplodeParams
 
 
 def sample_pipeline_config(config_toml: str = "test-config") -> PipelineConfig:

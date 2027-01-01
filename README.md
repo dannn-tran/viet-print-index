@@ -1,4 +1,4 @@
-# Document Ingest
+# Document Helper
 
 Tools for discovering and downloading documents, preparing page images,
 generating OCR, and developing a local searchable archive.

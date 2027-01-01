@@ -3,17 +3,17 @@ from itertools import islice
 import unittest
 from unittest.mock import patch
 
-from vpi_jobs.common.config import (
+from document_helper.common.config import (
     GcsTarget,
     PipelineConfig,
     PublicationConfig,
     UrlSequencePdfSource,
     VeridianSource,
 )
-from vpi_jobs.images.config import ExplodeParams
-from vpi_jobs.http import HttpClientFactory, _encode_url
-from vpi_jobs.sources.config import HttpRequestConfig
-from vpi_jobs.sources.factory import SourceItemProviderFactory
+from document_helper.images.config import ExplodeParams
+from document_helper.http import HttpClientFactory, _encode_url
+from document_helper.sources.config import HttpRequestConfig
+from document_helper.sources.factory import SourceItemProviderFactory
 
 
 class SourceAdapterTest(unittest.TestCase):
@@ -21,8 +21,8 @@ class SourceAdapterTest(unittest.TestCase):
         http = _FakeHttpClient()
         policy = HttpRequestConfig()
 
-        with patch("vpi_jobs.http.HttpClient", return_value=http) as open_http, \
-             patch("vpi_jobs.http._create_transport") as open_transport:
+        with patch("document_helper.http.HttpClient", return_value=http) as open_http, \
+             patch("document_helper.http._create_transport") as open_transport:
             with HttpClientFactory(policy) as http_client_factory:
                 self.assertIs(http_client_factory.get_client(), http_client_factory.get_client())
 
@@ -102,8 +102,8 @@ class SourceAdapterTest(unittest.TestCase):
             }
         )
 
-        with patch("vpi_jobs.http.HttpClient", return_value=http) as open_http, \
-             patch("vpi_jobs.http._create_transport") as open_transport:
+        with patch("document_helper.http.HttpClient", return_value=http) as open_http, \
+             patch("document_helper.http._create_transport") as open_transport:
             with HttpClientFactory(config.http_requests) as http_client_factory:
                 source_item_provider = SourceItemProviderFactory(
                     config.source, http_client_factory

@@ -21,31 +21,31 @@ python/
   pyproject.toml
   uv.lock
   packages/vpi-discovery/      # site-specific source asset URL enumeration
-  packages/vpi-jobs/            # job templates/runs and transitional code
+  packages/document-helper/  # document download and image preparation
 ```
 
 `vpi-discovery` provides two explicit discovery flows: enumerating PDF links
 from a web page and enumerating page images from a Veridian catalogue.
 Downloading is a separate capability outside this package. The first
-`vpi-jobs` vertical slice now composes web-page PDF discovery with local
+`document-helper` vertical slice now composes web-page PDF discovery with local
 downloads. The Python workspace uses `uv` with one shared lockfile. The full
 set of project boundaries and dependency relationships is still being
 redesigned; the rest of the current code layout should not be read as a
 settled target.
 
-The OCR workflow is implemented in Scala under `scala/jobs` and `scala/ocr`.
+The OCR workflow is implemented in Scala under `scala/document-helper` and `scala/ocr`.
 
 ## Provisional job layout
 
 This workspace is focused on source discovery and download.
 Catalogue management and search indexing are a separate architectural concern
-and should be independently replaceable. `vpi-jobs` returns typed source and
+and should be independently replaceable. `document-helper` returns typed source and
 page metadata with download outcomes; it does not persist to an archive
 catalogue or depend on a search backend. Run-state orchestration remains
 scaffolding.
 
 ```text
-packages/vpi-jobs/src/vpi_jobs/
+packages/document-helper/src/document_helper/
   templates/
     download_only.py     # web-page PDF discovery → local download
     download_veridian.py # Veridian issue/page discovery → local download

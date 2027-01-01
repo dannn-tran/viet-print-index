@@ -2,7 +2,7 @@ import unittest
 
 import fitz
 
-from vpi_jobs.images.processing import check_inversion, invert_image
+from document_helper.images.processing import check_inversion, invert_image
 
 
 def _png(value: int) -> bytes:

@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import BinaryIO
 
 from vpi_discovery import InvalidVeridianIssueDate
-from vpi_jobs.common.models import VeridianSource
-from vpi_jobs.http import HttpStatusError
-from vpi_jobs.templates.download_veridian import (
+from document_helper.common.models import VeridianSource
+from document_helper.http import HttpStatusError
+from document_helper.templates.download_veridian import (
     VeridianDownloadTemplate,
     run_download_veridian,
 )
-from vpi_jobs.transfers.download import AssetDownloadFailure
+from document_helper.transfers.download import AssetDownloadFailure
 
 
 class _FakeVeridianClient:

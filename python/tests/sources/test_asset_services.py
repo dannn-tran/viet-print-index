@@ -5,10 +5,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from vpi_jobs.ledger.events import source_discovered, source_fetched
-from vpi_jobs.state import PipelineState
+from document_helper.ledger.events import source_discovered, source_fetched
+from document_helper.state import PipelineState
 from vpi_contracts.assets import ImageAsset
-from vpi_jobs.common.config import (
+from document_helper.common.config import (
     GcsTarget,
     PipelineConfig,
     PublicationConfig,
@@ -16,10 +16,10 @@ from vpi_jobs.common.config import (
     VeridianSource,
     WebPagePdfSource,
 )
-from vpi_jobs.images.config import ExplodeParams
-from vpi_jobs.sources.factory import SourceItemProviderFactory
-from vpi_jobs.sources.discover import SourceAssetDiscoveryService, SourceItemAssetMapper
-from vpi_jobs.images.normalize import ImageNormalizationService
+from document_helper.images.config import ExplodeParams
+from document_helper.sources.factory import SourceItemProviderFactory
+from document_helper.sources.discover import SourceAssetDiscoveryService, SourceItemAssetMapper
+from document_helper.images.normalize import ImageNormalizationService
 
 
 class AssetDiscoveryTest(unittest.TestCase):
@@ -66,8 +66,8 @@ class AssetDiscoveryTest(unittest.TestCase):
             state.record(source_fetched(asset, checksum="checksum", size_bytes=10))
             store = _FakeTargetStore()
 
-            with patch("vpi_jobs.images.normalize.open_target_store", return_value=nullcontext(store)), \
-                 patch("vpi_jobs.images.normalize.check_inversion") as check:
+            with patch("document_helper.images.normalize.open_target_store", return_value=nullcontext(store)), \
+                 patch("document_helper.images.normalize.check_inversion") as check:
                 check.return_value = Mock(inverted=False, needs_review=False)
                 summary = ImageNormalizationService(state, config.image_normalization).execute()
 

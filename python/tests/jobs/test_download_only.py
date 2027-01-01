@@ -5,12 +5,12 @@ import unittest
 from pathlib import Path
 from typing import BinaryIO
 
-from vpi_jobs.http import HttpStatusError
-from vpi_jobs.templates.download_only import (
+from document_helper.http import HttpStatusError
+from document_helper.templates.download_only import (
     DownloadOnlyJobTemplate,
     run_download_only,
 )
-from vpi_jobs.transfers.download import (
+from document_helper.transfers.download import (
     AssetDownloadFailure,
     DownloadedAsset,
     ExistingAsset,
