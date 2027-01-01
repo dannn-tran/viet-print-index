@@ -1,13 +1,13 @@
-# Vietnamese Print Index
+# Document Ingest
 
-Tools for discovering and downloading historical Vietnamese publication
-assets, generating OCR, and developing a local searchable archive.
+Tools for discovering and downloading documents, preparing page images,
+generating OCR, and developing a local searchable archive.
 
 ## Current scope
 
 The Python workspace focuses on reusable source discovery, local downloads,
-and OCR generation. It has no application CLI; applications and job runners
-compose the package APIs directly. The catalogue and search system is a
+and image preparation. The Scala workspace includes OCR workflows and an
+experimental indexing/search prototype. The catalogue and search system is a
 separate architectural concern and should remain replaceable.
 
 The repository also contains an experimental Scala indexing/search prototype.
@@ -24,7 +24,6 @@ From the `python/` directory, run:
 uv sync
 uv run python -m unittest discover -s tests
 uv run python -m unittest discover -s packages/vpi-discovery/tests
-uv run python -m unittest discover -s packages/vpi-ocr/tests
 uv run python -m unittest discover -s packages/vpi-contracts/tests
 uv run ruff check packages tests
 ```
