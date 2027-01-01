@@ -8,7 +8,7 @@ import sttp.client3.testing.SttpBackendStub
 import sttp.client3.impl.cats.implicits.*
 import sttp.model.StatusCode
 
-final class WebPagePdfsSpec extends FunSuite:
+final class WebPagePdfLinksSpec extends FunSuite:
   test("relative PDF links are resolved and deduplicated in page order"):
     val html = """
       |<a href="scan/one.PDF">one</a>
@@ -19,7 +19,7 @@ final class WebPagePdfsSpec extends FunSuite:
     val backend = SttpBackendStub[IO, Any](implicitly[sttp.monad.MonadError[IO]])
       .whenAnyRequest.thenRespond(html)
 
-    val result = WebPagePdfs.enumerate(
+    val result = WebPagePdfLinks.enumerate(
       uri"https://example.test/archive/index.html",
       backend,
     ).unsafeRunSync()
@@ -39,7 +39,7 @@ final class WebPagePdfsSpec extends FunSuite:
       .whenAnyRequest
       .thenRespond(Response("offline", StatusCode.InternalServerError, "Server Error"))
 
-    val result = WebPagePdfs.enumerate(uri"https://example.test/index", backend)
+    val result = WebPagePdfLinks.enumerate(uri"https://example.test/index", backend)
       .unsafeRunSync()
 
     assertEquals(result.code.code, StatusCode.InternalServerError.code)

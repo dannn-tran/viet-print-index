@@ -46,7 +46,7 @@ final class DocumentDownloadJobSpec extends FunSuite:
     val job = DocumentDownloadJob[IO](discovery, backend)
 
     val result = job.execute(
-      DownloadSource.WebPagePdfs(uri"https://example.test/index", java.nio.file.Path.of("reports")),
+      DownloadSource.WebPagePdfLinks(uri"https://example.test/index", java.nio.file.Path.of("reports")),
       destination,
     ).compile.toVector.unsafeRunSync()
 

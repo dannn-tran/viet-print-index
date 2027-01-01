@@ -41,7 +41,7 @@ without a live server.
 
 ## Web-page PDF links
 
-`WebPagePdfs.enumerate[F]()` takes an sttp `Uri`, fetches one index page, resolves relative PDF
+`WebPagePdfLinks.enumerate[F]()` takes an sttp `Uri`, fetches one index page, resolves relative PDF
 links against its URL, removes duplicates, and preserves first-seen order. It
 returns `F[Response[Either[String, Vector[String]]]]`; network failures remain
 in `F`'s error channel.

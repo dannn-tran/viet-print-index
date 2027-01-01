@@ -11,7 +11,7 @@ import java.time.LocalDate
 import scala.jdk.CollectionConverters.*
 import sttp.client3.*
 import sttp.model.Uri
-import vpi.discovery.WebPagePdfs
+import vpi.discovery.WebPagePdfLinks
 import vpi.discovery.veridian.{VeridianDiscovery, VeridianDiscoveryError}
 
 enum DownloadSource:
@@ -21,12 +21,12 @@ enum DownloadSource:
       fromDate: LocalDate,
       toDate: LocalDate,
   )
-  case WebPagePdfs(pageUrl: Uri, relativeDirectory: Path = Path.of("pdfs"))
+  case WebPagePdfLinks(pageUrl: Uri, relativeDirectory: Path = Path.of("pdfs"))
 
 sealed trait DocumentDownloadError
 final case class VeridianDownloadDiscoveryError(error: VeridianDiscoveryError)
     extends DocumentDownloadError
-final case class WebPagePdfDiscoveryError(statusCode: Int, detail: String)
+final case class PdfLinkDiscoveryError(statusCode: Int, detail: String)
     extends DocumentDownloadError
 
 final case class DownloadedDocument(relativePath: Path, sourceUrl: String)
@@ -70,13 +70,13 @@ final class DocumentDownloadJob[F[_]: Async](
               )
             }
         }
-      case DownloadSource.WebPagePdfs(pageUrl, relativeDirectory) =>
+      case DownloadSource.WebPagePdfLinks(pageUrl, relativeDirectory) =>
         requireSafeRelativeDirectory(relativeDirectory)
-        Stream.eval(WebPagePdfs.enumerate(pageUrl, backend)).flatMap { response =>
+        Stream.eval(WebPagePdfLinks.enumerate(pageUrl, backend)).flatMap { response =>
           if !response.code.isSuccess then
             Stream.emit(
               Left(
-                WebPagePdfDiscoveryError(
+                PdfLinkDiscoveryError(
                   response.code.code,
                   response.body.fold(identity, identity),
                 )
@@ -84,7 +84,7 @@ final class DocumentDownloadJob[F[_]: Async](
             ).covary[F]
           else response.body match
             case Left(detail) =>
-              Stream.emit(Left(WebPagePdfDiscoveryError(response.code.code, detail))).covary[F]
+              Stream.emit(Left(PdfLinkDiscoveryError(response.code.code, detail))).covary[F]
             case Right(urls) =>
               Stream.emits(urls.zipWithIndex).covary[F].map { (url, index) =>
                 val filename = filenameFromUrl(url)

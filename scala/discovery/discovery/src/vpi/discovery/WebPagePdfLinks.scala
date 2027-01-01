@@ -13,7 +13,7 @@ import scala.collection.mutable
 import sttp.client3.*
 import sttp.model.Uri
 
-object WebPagePdfs:
+object WebPagePdfLinks:
   def enumerate[F[_]: Async](
       pageUrl: Uri,
       backend: SttpBackend[F, Any],
