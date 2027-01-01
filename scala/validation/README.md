@@ -7,10 +7,10 @@ with Vision OCR JSON files. It matches only from each response's
 By default, a local image is identified by its parent directory as the issue
 and its filename. A URI is identified by its final two path segments (issue,
 filename). `localIssueSegmentFromEnd` and `UriIdentityRule` make those layout
-assumptions explicit and configurable. URI path segments come from the URI
-path; query strings and fragments do not participate in identity. Matching is
-exact and case-sensitive. Ambiguous local identities are reported and are not
-counted as matched.
+assumptions explicit and configurable. URI path segments supply the identity;
+query strings and fragments are ignored. Matching is exact and case-sensitive.
+Ambiguous local identities are reported and are not counted as matched.
+Literal spaces in `context.uri` paths are accepted and decoded for matching.
 
 The validator recursively reads `.json` files. A JSON document may contain a
 Vision `responses` array or one response object. Batch identity is the first
@@ -29,6 +29,10 @@ source locations, and `matchedPairs` for manual scan/OCR inspection. The
 validator does not visually inspect scans or choose a layout-aware sample;
 manual inspection must still include complex multi-column/article pages and a
 continuation page.
+
+The text report names each count separately (for example, `empty text
+responses: 0; missing text responses: 20`) so the values cannot be mistaken
+for ratios.
 
 Example API call:
 

@@ -35,7 +35,8 @@ format or geometry, so it is not currently a selectable OCR backend for the
 workflow.
 
 If both backends become supported by `run`, keep one workflow template and
-select a typed OCR provider in TOML. The local provider should write a
-documented per-image result format and record completion in pipeline state;
-the Vision provider should keep its batch submission and later output sync
-behavior. Provider-specific settings should stay inside their config variants.
+select a typed OCR provider in TOML. This command should return per-image
+outcomes; the document-helper workflow caller should map them to document
+assets and own completion and resume state. The Vision provider can keep its
+batch submission and later output sync behavior. Provider-specific settings
+should stay inside their config variants.

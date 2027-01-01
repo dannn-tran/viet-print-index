@@ -2,10 +2,9 @@
 
 Scala implementation of the document discovery, download, image preparation,
 and OCR workflows. The OCR slice selects normalized image assets from a local
-root, uploads them to GCS staging, and records submission intent before
-calling Vision,
-checks for output objects on a later pass, and safely publishes downloaded JSON
-files to durable storage.
+root, uploads them to GCS staging, and records submission intent before calling
+Vision. A later pass checks for output objects and safely publishes downloaded
+JSON files to durable storage.
 
 `DocumentDownloadJob` accepts a typed source: a Veridian catalogue with a date
 range, or a web page containing PDF links. Both discovery variants produce
@@ -28,6 +27,11 @@ The application boundary owns construction and lifetime of both clients. This
 package does not poll Vision or retry submissions. If a prior submission
 started but its response was not recorded, a later pass raises
 `OcrSubmissionNeedsReconciliation` before submitting more work.
+
+The standalone Apple Vision command under `tools/local-ocr/` is not currently
+integrated with this workflow. It emits flat text without Vision-compatible
+page/word geometry; a future local provider would need a distinct result and
+completion path owned by this workflow.
 
 ## Build and test
 
