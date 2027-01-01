@@ -49,6 +49,11 @@ final class OcrImageCoverageSpec extends FunSuite:
     assertEquals(report.exceptions.count(_.code == CoverageExceptionCode.UnmatchedUri), 1)
     assertEquals(report.exceptions.count(_.code == CoverageExceptionCode.MissingUri), 1)
     assert(report.exceptions.find(_.code == CoverageExceptionCode.MissingResponse).exists(_.imagePaths.nonEmpty))
+    val rendered = OcrImageCoverage.renderText(report)
+    assert(rendered.contains("empty text responses: 1; missing text responses: 1"))
+    assert(rendered.contains("missing page geometry: 2; missing word geometry: 2"))
+    assert(!rendered.contains("empty/missing text responses"))
+    assert(!rendered.contains("missing page/word geometry"))
 
   test("uses configured URI path segments instead of response order"):
     val root = Files.createTempDirectory("ocr-image-coverage-uri-rule-")

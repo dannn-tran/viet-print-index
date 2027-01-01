@@ -484,8 +484,8 @@ object OcrImageCoverage:
     lines += s"  images without response: ${report.imagesWithoutResponse}"
     lines += s"  images with duplicate responses: ${report.imagesWithDuplicateResponses}"
     lines += s"  unmatched responses: ${report.unmatchedResponses}"
-    lines += s"  empty/missing text responses: ${report.emptyTextResponses}/${report.missingTextResponses}"
-    lines += s"  missing page/word geometry: ${report.missingPageGeometryResponses}/${report.missingWordGeometryResponses}"
+    lines += s"  empty text responses: ${report.emptyTextResponses}; missing text responses: ${report.missingTextResponses}"
+    lines += s"  missing page geometry: ${report.missingPageGeometryResponses}; missing word geometry: ${report.missingWordGeometryResponses}"
     lines += "Issues:"
     report.issues.foreach { issue =>
       lines += s"  ${issue.issue}: expected=${issue.expectedImages}, one_response=${issue.imagesWithOneResponse}, missing=${issue.imagesWithoutResponse}, duplicate=${issue.imagesWithDuplicateResponses}, exceptions=${issue.exceptionCount}"
