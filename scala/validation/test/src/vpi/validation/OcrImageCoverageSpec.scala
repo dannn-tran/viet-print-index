@@ -77,6 +77,26 @@ final class OcrImageCoverageSpec extends FunSuite:
     assertEquals(report.missingPageGeometryResponses, 0)
     assertEquals(report.missingWordGeometryResponses, 0)
 
+  test("matches a raw space in a context URI path"):
+    val root = Files.createTempDirectory("ocr-image-coverage-spaced-uri-")
+    val images = root.resolve("images")
+    val ocr = root.resolve("ocr")
+    Files.createDirectories(images.resolve("DoiMoi_0090 17DEC1953"))
+    Files.createDirectories(ocr)
+    Files.write(images.resolve("DoiMoi_0090 17DEC1953/011.png"), Array[Byte](1))
+    Files.writeString(
+      ocr.resolve("response.json"),
+      """{"responses":[{"context":{"uri":"gs://vie-doc/doi-moi/images/DoiMoi_0090 17DEC1953/011.png"},"fullTextAnnotation":{"text":"recognized text"}}]}""",
+    )
+
+    val report = OcrImageCoverage.validate(OcrImageCoverageSettings(images, ocr))
+
+    assertEquals(report.expectedImages, 1)
+    assertEquals(report.imagesWithOneResponse, 1)
+    assertEquals(report.imagesWithoutResponse, 0)
+    assertEquals(report.unmatchedResponses, 0)
+    assertEquals(report.matchedPairs.head.identity, ImageIdentity("DoiMoi_0090 17DEC1953", "011.png"))
+
   test("reports malformed OCR JSON by batch"):
     val root = Files.createTempDirectory("ocr-image-coverage-invalid-json-")
     val images = root.resolve("images")

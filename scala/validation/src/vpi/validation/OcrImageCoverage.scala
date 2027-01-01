@@ -405,7 +405,11 @@ object OcrImageCoverage:
     )
 
   private def identityFromUri(uriText: String, rule: UriIdentityRule): Either[String, ImageIdentity] =
-    val uri = try Right(URI.create(uriText)) catch case error: IllegalArgumentException => Left(error.getMessage)
+    // Some Vision context.uri values preserve spaces from object names instead
+    // of percent-encoding them. Encode raw spaces before URI parsing; URI.getPath
+    // then decodes %20 so identity comparison uses the original filename.
+    val uri = try Right(URI.create(uriText.replace(" ", "%20")))
+    catch case error: IllegalArgumentException => Left(error.getMessage)
     uri.flatMap { parsed =>
       val parts = Option(parsed.getPath).toVector.flatMap(_.split("/").filter(_.nonEmpty)).toVector
       val maxIndex = math.max(rule.issueSegmentFromEnd, rule.filenameSegmentFromEnd)
