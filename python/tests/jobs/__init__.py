@@ -1,1 +1,0 @@
-"""Job template tests."""

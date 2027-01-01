@@ -37,9 +37,15 @@ object ocr extends VpiModule {
   object test extends Tests
 }
 
+object images extends VpiModule {
+  override def moduleDir = super.moduleDir / "images"
+  override def mvnDeps = Task { Seq(mvn"org.apache.pdfbox:pdfbox:3.0.4") }
+  object test extends Tests
+}
+
 object documentHelper extends VpiModule {
   override def moduleDir = super.moduleDir / "document-helper"
-  override def moduleDeps = Seq(discovery, ocr)
+  override def moduleDeps = Seq(discovery, images, ocr)
   override def sources = Task.Sources(moduleDir / "src", moduleDir / "integration" / "src")
   override def mvnDeps = Task { Seq(
     mvn"org.typelevel::cats-effect:3.5.7",

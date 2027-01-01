@@ -11,6 +11,7 @@ object documentHelper extends ScalaModule {
     mvn"co.fs2::fs2-core:3.11.0",
     mvn"io.circe::circe-parser:0.14.10",
     mvn"com.google.cloud:google-cloud-storage:2.44.0",
+    mvn"org.apache.pdfbox:pdfbox:3.0.4",
   ) }
 
   object test extends ScalaTests with TestModule.Munit {

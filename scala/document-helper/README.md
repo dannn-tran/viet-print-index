@@ -1,18 +1,24 @@
 # document-helper (Scala)
 
-Scala implementation of the `files-to-ocr` workflow core from Python
-`document-helper`. This first slice selects already-normalized image assets from a
-local root, uploads them to GCS staging, and records submission intent before
+Scala implementation of the document discovery, download, image preparation,
+and OCR workflows. The OCR slice selects normalized image assets from a local
+root, uploads them to GCS staging, and records submission intent before
 calling Vision,
 checks for output objects on a later pass, and safely publishes downloaded JSON
 files to durable storage.
 
-The integration source also contains `VeridianDownloadJob`, which composes the
-concrete `VeridianDiscovery` workflow with an sttp backend. It streams one
-discovery result at a time and downloads each issue's pages beneath
-`<destination>/<publicationId>/issues/<issueId>/pages/`. Existing page files
-are kept. Discovery errors are emitted as values; HTTP, transport, and local
-filesystem failures use the effect error channel.
+`DocumentDownloadJob` accepts a typed source: a Veridian catalogue with a date
+range, or a web page containing PDF links. Both discovery variants produce
+relative paths and URLs consumed by the same staged download and publication
+logic. Existing destination files are kept. Discovery errors are emitted as
+values; HTTP, transport, and local filesystem failures use the effect error
+channel.
+
+PDF rendering, image brightness classification, and image inversion live in
+the standalone `vpi.images` capability package. `ImageNormalizationJob`
+normalizes supported files from one local root into a separate output root;
+lower-level operations are also available for callers that own selection or
+storage policies.
 
 The workflow depends on three capabilities: `PipelineState`,
 `OcrBatchSubmitter`, and `OcrOutputStorage`. `JsonlPipelineState` provides the

@@ -1,0 +1,16 @@
+package build
+
+import mill._
+import mill.scalalib._
+
+object images extends ScalaModule {
+  def scalaVersion = "3.3.4"
+
+  override def mvnDeps = Task { Seq(
+    mvn"org.apache.pdfbox:pdfbox:3.0.4",
+  ) }
+
+  object test extends ScalaTests with TestModule.Munit {
+    override def mvnDeps = Task { Seq(mvn"org.scalameta::munit:1.0.3") }
+  }
+}
