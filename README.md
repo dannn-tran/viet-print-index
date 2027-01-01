@@ -100,3 +100,17 @@ and word geometry are checked separately; either check can be disabled with
 See [scala/README.md](scala/README.md) for package boundaries and development
 commands. Details of the current job behavior are in
 [scala/document-helper/README.md](scala/document-helper/README.md).
+
+## Local OCR utility
+
+For selected images on macOS, the repo also includes a standalone Apple Vision
+OCR script. It writes one JSONL result per image and does not use the Scala
+workflow's batch/GCS output path:
+
+```sh
+swiftc tools/local-ocr/apple_vision_ocr.swift -o .local/bin/apple-vision-ocr
+.local/bin/apple-vision-ocr --language vi-VT data/normalized/issue-001/001.png
+```
+
+See [tools/local-ocr/README.md](tools/local-ocr/README.md) for output fields and
+the current boundary between this tool and the end-to-end workflow.
