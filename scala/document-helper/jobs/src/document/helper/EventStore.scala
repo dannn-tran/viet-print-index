@@ -84,7 +84,7 @@ private def decodeEvent(value: String): Either[String, EventRecord] =
     data <- cursor.get[Json]("data").leftMap(_.getMessage)
   yield EventRecord(eventName, assetKey, at, data)
 
-private[jobs] def imageAssetJson(asset: ImageAsset): Json =
+private[helper] def imageAssetJson(asset: ImageAsset): Json =
   Json.obj(
     "kind" -> Json.fromString("image"),
     "publication_id" -> Json.fromString(asset.publicationId),
@@ -99,7 +99,7 @@ private[jobs] def imageAssetJson(asset: ImageAsset): Json =
     "needs_review" -> Json.fromBoolean(asset.needsReview),
   )
 
-private[jobs] def imageAssetFromJson(value: Json): Either[String, ImageAsset] =
+private[helper] def imageAssetFromJson(value: Json): Either[String, ImageAsset] =
   val cursor = value.hcursor
   for
     kind <- cursor.get[String]("kind").leftMap(_.getMessage)
@@ -127,5 +127,5 @@ private[jobs] def imageAssetFromJson(value: Json): Either[String, ImageAsset] =
     needsReview.getOrElse(false),
   )
 
-private[jobs] def event(eventName: String, assetKey: String, data: Json): EventRecord =
+private[helper] def event(eventName: String, assetKey: String, data: Json): EventRecord =
   EventRecord(eventName, assetKey, Instant.now().toString, data)

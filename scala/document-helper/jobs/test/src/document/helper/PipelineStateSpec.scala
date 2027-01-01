@@ -47,3 +47,18 @@ final class PipelineStateSpec extends CatsEffectSuite:
       assertEquals(pending, Vector("gs://staging/outputs/jobs/submission-1/" -> Vector(asset.key)))
       assertEquals(outputUris, Vector("gs://staging/outputs/jobs/submission-1/result.json"))
       assertEquals(stillPending, Vector.empty)
+
+  test("recording the same normalized asset does not make a submitted image eligible again"):
+    for
+      directory <- IO.blocking(Files.createTempDirectory("pipeline-state-normalized-"))
+      state <- JsonlPipelineState.open[IO](directory.resolve("events.jsonl"))
+      asset = ImageAsset("pub", "issue", "001", "file:///scan.png", "issue/001.png")
+      _ <- state.recordImageNormalized(asset)
+      _ <- state.recordSubmissionStarted(Vector(asset.key), "submission-1", "gs://staging/out-1")
+      _ <- state.recordJobSubmitted(Vector(asset.key), "operations/1", "gs://staging/out-1")
+      _ <- state.recordImageNormalized(asset)
+      eligible <- state.normalizedImages
+      pending <- state.pendingOcrOutputPrefixes
+    yield
+      assertEquals(eligible, Vector.empty)
+      assertEquals(pending, Vector("gs://staging/out-1" -> Vector(asset.key)))

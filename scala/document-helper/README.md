@@ -38,6 +38,20 @@ mill documentHelper.compile
 mill documentHelper.test
 ```
 
+## CLI
+
+The command-line application is `document.helper.Main`. Run it through the
+shared Mill build from `scala/`:
+
+```sh
+mill documentHelper.runMain document.helper.Main --help
+```
+
+The `run` command executes the predefined `download-normalize-ocr` workflow
+from a TOML profile. `download`, `normalize`, and `ocr run` invoke the same
+stages independently. The repository root README has a complete profile and
+command examples.
+
 ## Workflow
 
 `FilesToOcrJob.execute` runs five sequential stages:

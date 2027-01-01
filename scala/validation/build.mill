@@ -1,0 +1,16 @@
+package build
+
+import mill._
+import mill.scalalib._
+
+object validation extends ScalaModule {
+  def scalaVersion = "3.3.4"
+
+  override def mvnDeps = Task { Seq(
+    mvn"io.circe::circe-parser:0.14.10",
+  ) }
+
+  object test extends ScalaTests with TestModule.Munit {
+    override def mvnDeps = Task { Seq(mvn"org.scalameta::munit:1.0.3") }
+  }
+}

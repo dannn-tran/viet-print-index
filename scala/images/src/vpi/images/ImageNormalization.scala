@@ -32,6 +32,14 @@ final case class ImageNormalizationSummary(
     imagesWritten: Int,
     inverted: Int,
     needsReview: Int,
+    files: Vector[NormalizedImageFile],
+)
+
+final case class NormalizedImageFile(
+    sourceRelativePath: Path,
+    relativePath: Path,
+    inverted: Boolean,
+    needsReview: Boolean,
 )
 
 final class ImageNormalizationJob:
@@ -50,6 +58,7 @@ final class ImageNormalizationJob:
     var written = 0
     var inverted = 0
     var needsReview = 0
+    val normalizedFiles = Vector.newBuilder[NormalizedImageFile]
     files.foreach { source =>
       val relative = inputRoot.relativize(source)
       val extension = extensionOf(source)
@@ -57,12 +66,12 @@ final class ImageNormalizationJob:
       val outputs =
         if extension == "pdf" then
           val base = relative.resolveSibling(removeExtension(relative.getFileName.toString))
-          renderPdf(bytes, settings.pdf).map { case (filename, pageBytes) =>
-            val normalized = normalize(pageBytes, filename)
+          ImageNormalization.renderPdf(bytes, settings.pdf).map { case (filename, pageBytes) =>
+            val normalized = ImageNormalization.normalize(pageBytes, filename)
             (base.resolve(normalized.filename), normalized)
           }
         else if Set("png", "jpg", "jpeg").contains(extension) then
-          val normalized = normalize(bytes, relative.getFileName.toString)
+          val normalized = ImageNormalization.normalize(bytes, relative.getFileName.toString)
           Vector((relative.resolveSibling(normalized.filename), normalized))
         else Vector.empty
 
@@ -75,9 +84,15 @@ final class ImageNormalizationJob:
           written += 1
           if normalized.assessment.inverted then inverted += 1
           if normalized.assessment.needsReview then needsReview += 1
+        normalizedFiles += NormalizedImageFile(
+          relative,
+          outputRelative,
+          normalized.assessment.inverted,
+          normalized.assessment.needsReview,
+        )
       }
     }
-    ImageNormalizationSummary(files.size, written, inverted, needsReview)
+    ImageNormalizationSummary(files.size, written, inverted, needsReview, normalizedFiles.result())
 
   private def publish(target: Path, bytes: Array[Byte]): Unit =
     val temporary = Files.createTempFile(target.getParent, s".${target.getFileName}.", ".part")

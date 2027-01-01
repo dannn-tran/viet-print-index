@@ -38,22 +38,29 @@ object ocr extends VpiModule {
 }
 
 object images extends VpiModule {
-  override def moduleDir = super.moduleDir / "images"
   override def mvnDeps = Task { Seq(mvn"org.apache.pdfbox:pdfbox:3.0.4") }
   object test extends Tests
 }
 
+object validation extends VpiModule {
+  override def mvnDeps = Task { Seq(mvn"io.circe::circe-parser:0.14.10") }
+  object test extends Tests
+}
+
 object documentHelper extends VpiModule {
-  override def moduleDir = super.moduleDir / "document-helper"
-  override def moduleDeps = Seq(discovery, images, ocr)
+  override def moduleDir = super.moduleDir / ".." / "document-helper" / "jobs"
+  override def moduleDeps = Seq(discovery, images, ocr, validation)
   override def sources = Task.Sources(moduleDir / "src", moduleDir / "integration" / "src")
   override def mvnDeps = Task { Seq(
     mvn"org.typelevel::cats-effect:3.5.7",
     mvn"co.fs2::fs2-core:3.11.0",
     mvn"io.circe::circe-parser:0.14.10",
+    mvn"org.tomlj:tomlj:1.0.0",
     mvn"com.google.cloud:google-cloud-storage:2.44.0",
     mvn"com.softwaremill.sttp.client3::core:3.11.1",
+    mvn"com.softwaremill.sttp.client3::async-http-client-backend-cats:3.11.0",
   ) }
+  override def mainClass = Some("document.helper.Main")
   object test extends Tests {
     override def sources = Task.Sources(
       documentHelper.moduleDir / "test" / "src",

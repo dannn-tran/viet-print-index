@@ -20,11 +20,27 @@ final class JsonlPipelineState[F[_]: Async] private (
     lock: Semaphore[F],
 ) extends PipelineState[F]:
   override def recordImageNormalized(asset: ImageAsset): F[Unit] =
-    record(Vector(event(
-      "image_normalized",
-      asset.key,
-      Json.obj("asset" -> imageAssetJson(asset)),
-    )))
+    lock.permit.use { _ =>
+      projection.get.flatMap { current =>
+        current.find(_._1 == asset.key).map(_._2.asset) match
+          case Some(Some(existing)) if existing == asset => Async[F].unit
+          case Some(Some(existing)) =>
+            Async[F].raiseError[Unit](
+              IllegalArgumentException(
+                s"Image identity ${asset.key} is already registered as ${existing.relativePath}"
+              )
+            )
+          case _ =>
+            val record = event(
+              "image_normalized",
+              asset.key,
+              Json.obj("asset" -> imageAssetJson(asset)),
+            )
+            store.append(Vector(record)) *> projection.update(currentState =>
+              JsonlPipelineState.applyEvent(currentState, record)
+            )
+      }
+    }
 
   override def normalizedImages: F[Vector[ImageAsset]] =
     projection.get.map(_.collect {
@@ -107,7 +123,7 @@ private def stringVectorField(json: Json, field: String): Option[Vector[String]]
   json.hcursor.get[Vector[String]](field).toOption
 
 object JsonlPipelineState:
-  private[jobs] def applyEvent(
+  private[helper] def applyEvent(
       current: Vector[(String, AssetProjection)],
       record: EventRecord,
   ): Vector[(String, AssetProjection)] =

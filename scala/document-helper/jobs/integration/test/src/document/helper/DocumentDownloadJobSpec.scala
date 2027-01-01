@@ -18,7 +18,7 @@ final class DocumentDownloadJobSpec extends FunSuite:
     val backend = SttpBackendStub[IO, Any](implicitly[sttp.monad.MonadError[IO]])
       .whenAnyRequest.thenRespond(imageBytes)
     val discovery = VeridianDiscovery[IO](new FakeVeridianClient, uri"https://images.example.test")
-    val job = DocumentDownloadJob[IO](discovery, backend)
+    val job = DocumentDownloadJob[IO](Some(discovery), backend)
 
     val result = job.execute(
       DownloadSource.Veridian(
@@ -43,7 +43,7 @@ final class DocumentDownloadJobSpec extends FunSuite:
       .thenRespond("<a href='/docs/report.pdf'>PDF</a>")
       .whenAnyRequest.thenRespond(pdfBytes)
     val discovery = VeridianDiscovery[IO](new FakeVeridianClient, uri"https://images.example.test")
-    val job = DocumentDownloadJob[IO](discovery, backend)
+    val job = DocumentDownloadJob[IO](None, backend)
 
     val result = job.execute(
       DownloadSource.WebPagePdfLinks(uri"https://example.test/index", java.nio.file.Path.of("reports")),

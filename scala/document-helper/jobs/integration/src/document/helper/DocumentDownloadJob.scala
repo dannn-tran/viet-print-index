@@ -34,7 +34,7 @@ final case class DownloadedDocument(relativePath: Path, sourceUrl: String)
 private final case class DiscoveredDocument(relativePath: Path, url: String)
 
 final class DocumentDownloadJob[F[_]: Async](
-    veridianDiscovery: VeridianDiscovery[F],
+    veridianDiscovery: Option[VeridianDiscovery[F]],
     backend: SttpBackend[F, Any],
 ):
   /** Discover source assets and download each using the same staged file transfer. */
@@ -57,7 +57,10 @@ final class DocumentDownloadJob[F[_]: Async](
     source match
       case DownloadSource.Veridian(publicationId, titleId, fromDate, toDate) =>
         validatePathComponent(publicationId, "publicationId")
-        veridianDiscovery.enumerateIssues(titleId, fromDate, toDate).flatMap {
+        val discovery = veridianDiscovery.getOrElse(
+          throw IllegalStateException("Veridian source requires Veridian discovery configuration")
+        )
+        discovery.enumerateIssues(titleId, fromDate, toDate).flatMap {
           case Left(error) =>
             Stream.emit(Left(VeridianDownloadDiscoveryError(error))).covary[F]
           case Right(issue) =>
@@ -78,7 +81,7 @@ final class DocumentDownloadJob[F[_]: Async](
               Left(
                 PdfLinkDiscoveryError(
                   response.code.code,
-                  response.body.fold(identity, identity),
+                  response.body.fold(identity, _.mkString("\n")),
                 )
               )
             ).covary[F]
