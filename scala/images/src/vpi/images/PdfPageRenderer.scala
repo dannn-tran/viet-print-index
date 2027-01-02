@@ -1,10 +1,7 @@
 package vpi.images
 
 import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.nio.file.Path
-import javax.imageio.ImageIO
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.rendering.PDFRenderer
@@ -20,12 +17,9 @@ final class PdfPageRenderer private (
 
   def pageCount: Int = document.getNumberOfPages
 
-  /** Render one zero-based page to PNG bytes; callers can release them before rendering the next page. */
-  def renderPng(pageIndex: Int): Array[Byte] =
-    val image = renderer.renderImageWithDPI(pageIndex, settings.dpi.toFloat)
-    val output = new ByteArrayOutputStream()
-    if !ImageIO.write(image, "png", output) then throw IOException("No image writer for png")
-    output.toByteArray
+  /** Render one zero-based page to pixels; callers can release it before rendering the next page. */
+  def renderPage(pageIndex: Int): BufferedImage =
+    renderer.renderImageWithDPI(pageIndex, settings.dpi.toFloat)
 
   override def close(): Unit = document.close()
 

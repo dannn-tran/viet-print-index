@@ -3,7 +3,13 @@ package document.helper
 import java.nio.file.{Files, Path, StandardCopyOption}
 import scala.util.Using
 import scala.jdk.CollectionConverters.*
-import vpi.images.{ImageNormalization, PdfPageRenderer, PdfRenderSettings}
+import vpi.images.{
+  ImageFormat,
+  ImageNormalization,
+  InversionAssessment,
+  PdfPageRenderer,
+  PdfRenderSettings,
+}
 
 final case class ImageNormalizationSettings(
     inputRoot: Path,
@@ -55,13 +61,13 @@ final class ImageNormalizationJob:
         Files.createDirectories(target.getParent)
         publish(target, normalized.bytes)
         written += 1
-        if normalized.assessment.inverted then inverted += 1
-        if normalized.assessment.needsReview then needsReview += 1
+        if normalized.assessment == InversionAssessment.LikelyInverted then inverted += 1
+        if normalized.assessment == InversionAssessment.Uncertain then needsReview += 1
       normalizedFiles += NormalizedImageFile(
         sourceRelative,
         outputRelative,
-        normalized.assessment.inverted,
-        normalized.assessment.needsReview,
+        normalized.assessment == InversionAssessment.LikelyInverted,
+        normalized.assessment == InversionAssessment.Uncertain,
       )
 
     files.foreach { source =>
@@ -72,15 +78,19 @@ final class ImageNormalizationJob:
         Using.resource(PdfPageRenderer.open(source, settings.pdf)) { renderer =>
           (0 until renderer.pageCount).foreach { pageIndex =>
             val filename = f"${pageIndex + 1}%03d.png"
-            val pageBytes = renderer.renderPng(pageIndex)
-            val normalized = ImageNormalization.normalize(pageBytes, filename)
-            recordOutput(relative, base.resolve(normalized.filename), normalized)
+            val page = renderer.renderPage(pageIndex)
+            val normalized = ImageNormalization.invertIfDark(page, ImageFormat.Png)
+            val outputFilename = normalizedFilename(filename, normalized.assessment)
+            recordOutput(relative, base.resolve(outputFilename), normalized)
           }
         }
       else if Set("png", "jpg", "jpeg").contains(extension) then
         val bytes = Files.readAllBytes(source)
-        val normalized = ImageNormalization.normalize(bytes, relative.getFileName.toString)
-        recordOutput(relative, relative.resolveSibling(normalized.filename), normalized)
+        val format = if extension == "png" then ImageFormat.Png else ImageFormat.Jpeg
+        val filename = relative.getFileName.toString
+        val normalized = ImageNormalization.invertIfDark(bytes, format)
+        val outputFilename = normalizedFilename(filename, normalized.assessment)
+        recordOutput(relative, relative.resolveSibling(outputFilename), normalized)
     }
     ImageNormalizationSummary(files.size, written, inverted, needsReview, normalizedFiles.result())
 
@@ -100,3 +110,10 @@ final class ImageNormalizationJob:
   private def removeExtension(name: String): String =
     val dot = name.lastIndexOf('.')
     if dot < 0 then name else name.substring(0, dot)
+
+  private def normalizedFilename(filename: String, assessment: InversionAssessment): String =
+    if assessment != InversionAssessment.LikelyInverted then filename
+    else
+      val dot = filename.lastIndexOf('.')
+      if dot <= 0 then s"$filename-inverted"
+      else s"${filename.substring(0, dot)}-inverted${filename.substring(dot)}"

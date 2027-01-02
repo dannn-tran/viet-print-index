@@ -10,14 +10,25 @@ import scala.util.Using
 
 final class ImageNormalizationSpec extends FunSuite:
   test("assesses dark, midtone, and light images"):
-    assertEquals(ImageNormalization.assess(png(Color.BLACK)), InversionAssessment(true, false))
-    assertEquals(ImageNormalization.assess(png(new Color(80, 80, 80))), InversionAssessment(false, true))
-    assertEquals(ImageNormalization.assess(png(Color.WHITE)), InversionAssessment(false, false))
+    assertEquals(ImageNormalization.assess(png(Color.BLACK)), InversionAssessment.LikelyInverted)
+    assertEquals(ImageNormalization.assess(png(new Color(80, 80, 80))), InversionAssessment.Uncertain)
+    assertEquals(ImageNormalization.assess(png(Color.WHITE)), InversionAssessment.LikelyNormal)
 
-  test("inverts pixels and adds a suffix to the output name"):
-    val normalized = ImageNormalization.normalize(png(Color.BLACK), "page.png")
-    assertEquals(normalized.filename, "page-inverted.png")
-    assertEquals(ImageNormalization.assess(normalized.bytes), InversionAssessment(false, false))
+  test("assesses colored pixels with BT.601 luma weighting"):
+    assertEquals(ImageNormalization.assess(png(Color.BLUE)), InversionAssessment.LikelyInverted)
+    assertEquals(ImageNormalization.assess(png(Color.RED)), InversionAssessment.Uncertain)
+    assertEquals(ImageNormalization.assess(png(Color.GREEN)), InversionAssessment.LikelyNormal)
+
+  test("applies provisional brightness cutoffs at their boundaries"):
+    assertEquals(ImageNormalization.assess(png(new Color(29, 29, 29))), InversionAssessment.LikelyInverted)
+    assertEquals(ImageNormalization.assess(png(new Color(30, 30, 30))), InversionAssessment.Uncertain)
+    assertEquals(ImageNormalization.assess(png(new Color(114, 114, 114))), InversionAssessment.Uncertain)
+    assertEquals(ImageNormalization.assess(png(new Color(115, 115, 115))), InversionAssessment.LikelyNormal)
+
+  test("inverts pixels and reports the assessment"):
+    val normalized = ImageNormalization.invertIfDark(png(Color.BLACK), ImageFormat.Png)
+    assertEquals(normalized.assessment, InversionAssessment.LikelyInverted)
+    assertEquals(ImageNormalization.assess(normalized.bytes), InversionAssessment.LikelyNormal)
 
   test("renders one PDF page at a time from a file"):
     val pdf = new org.apache.pdfbox.pdmodel.PDDocument()
@@ -29,8 +40,9 @@ final class ImageNormalizationSpec extends FunSuite:
 
     Using.resource(PdfPageRenderer.open(path, PdfRenderSettings(72))) { renderer =>
       assertEquals(renderer.pageCount, 1)
-      val page = renderer.renderPng(0)
-      assertEquals(ImageIO.read(new java.io.ByteArrayInputStream(page)).getWidth, 612)
+      val page = renderer.renderPage(0)
+      assertEquals(page.getWidth, 612)
+      assertEquals(ImageNormalization.assess(page), InversionAssessment.LikelyNormal)
     }
 
   private def png(color: Color): Array[Byte] =
