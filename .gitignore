@@ -1,3 +1,11 @@
 .idea/*
 
 data/*
+
+# Scala / Mill build and IDE outputs
+/scala/out/
+/scala/**/out/
+/scala/.bsp/
+/scala/.metals/
+/.bsp/
+/.metals/
