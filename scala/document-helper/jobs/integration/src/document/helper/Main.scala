@@ -9,7 +9,7 @@ import javax.imageio.ImageIO
 import scala.jdk.CollectionConverters.*
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import vpi.discovery.veridian.{HttpVeridianClient, VeridianDiscovery}
-import vpi.images.{ImageNormalizationJob, ImageNormalizationSettings, PdfRenderSettings}
+import vpi.images.PdfRenderSettings
 import vpi.ocr.GoogleVisionClient
 import vpi.validation.{GeometryExpectation, OcrImageCoverage, OcrImageCoverageSettings, UriIdentityRule}
 
@@ -229,7 +229,7 @@ object Main extends IOApp:
 
   private def toImageAsset(
       config: CliWorkflowConfig,
-      file: vpi.images.NormalizedImageFile,
+      file: NormalizedImageFile,
   ): ImageAsset =
     val issueId = issueIdFromPath(file.relativePath)
     val fileName = file.relativePath.getFileName.toString

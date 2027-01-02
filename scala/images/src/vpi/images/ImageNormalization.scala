@@ -4,11 +4,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.nio.file.{Files, Path, StandardCopyOption}
 import javax.imageio.ImageIO
-import org.apache.pdfbox.Loader
-import org.apache.pdfbox.rendering.PDFRenderer
-import scala.jdk.CollectionConverters.*
 
 final case class InversionAssessment(inverted: Boolean, needsReview: Boolean)
 
@@ -17,99 +13,6 @@ final case class NormalizedImage(
     bytes: Array[Byte],
     assessment: InversionAssessment,
 )
-
-final case class PdfRenderSettings(dpi: Int = 300):
-  require(dpi > 0, "dpi must be greater than zero")
-
-final case class ImageNormalizationSettings(
-    inputRoot: Path,
-    outputRoot: Path,
-    pdf: PdfRenderSettings = PdfRenderSettings(),
-)
-
-final case class ImageNormalizationSummary(
-    filesVisited: Int,
-    imagesWritten: Int,
-    inverted: Int,
-    needsReview: Int,
-    files: Vector[NormalizedImageFile],
-)
-
-final case class NormalizedImageFile(
-    sourceRelativePath: Path,
-    relativePath: Path,
-    inverted: Boolean,
-    needsReview: Boolean,
-)
-
-final class ImageNormalizationJob:
-  /** Prepare raster images and PDF pages under a separate output root. */
-  def execute(settings: ImageNormalizationSettings): ImageNormalizationSummary =
-    val inputRoot = settings.inputRoot.toAbsolutePath.normalize()
-    val outputRoot = settings.outputRoot.toAbsolutePath.normalize()
-    require(Files.isDirectory(inputRoot), s"input root is not a directory: $inputRoot")
-    require(!outputRoot.startsWith(inputRoot), "output root must be outside the input root")
-
-    val files =
-      val walk = Files.walk(inputRoot)
-      try walk.iterator().asScala.filter(Files.isRegularFile(_)).toVector.sorted
-      finally walk.close()
-
-    var written = 0
-    var inverted = 0
-    var needsReview = 0
-    val normalizedFiles = Vector.newBuilder[NormalizedImageFile]
-    files.foreach { source =>
-      val relative = inputRoot.relativize(source)
-      val extension = extensionOf(source)
-      val bytes = Files.readAllBytes(source)
-      val outputs =
-        if extension == "pdf" then
-          val base = relative.resolveSibling(removeExtension(relative.getFileName.toString))
-          ImageNormalization.renderPdf(bytes, settings.pdf).map { case (filename, pageBytes) =>
-            val normalized = ImageNormalization.normalize(pageBytes, filename)
-            (base.resolve(normalized.filename), normalized)
-          }
-        else if Set("png", "jpg", "jpeg").contains(extension) then
-          val normalized = ImageNormalization.normalize(bytes, relative.getFileName.toString)
-          Vector((relative.resolveSibling(normalized.filename), normalized))
-        else Vector.empty
-
-      outputs.foreach { case (outputRelative, normalized) =>
-        val target = outputRoot.resolve(outputRelative).normalize()
-        require(target.startsWith(outputRoot), s"normalized path escapes output root: $outputRelative")
-        if !Files.isRegularFile(target) then
-          Files.createDirectories(target.getParent)
-          publish(target, normalized.bytes)
-          written += 1
-          if normalized.assessment.inverted then inverted += 1
-          if normalized.assessment.needsReview then needsReview += 1
-        normalizedFiles += NormalizedImageFile(
-          relative,
-          outputRelative,
-          normalized.assessment.inverted,
-          normalized.assessment.needsReview,
-        )
-      }
-    }
-    ImageNormalizationSummary(files.size, written, inverted, needsReview, normalizedFiles.result())
-
-  private def publish(target: Path, bytes: Array[Byte]): Unit =
-    val temporary = Files.createTempFile(target.getParent, s".${target.getFileName}.", ".part")
-    try
-      Files.write(temporary, bytes)
-      try Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE)
-      catch case _: java.nio.file.FileAlreadyExistsException => ()
-    finally Files.deleteIfExists(temporary)
-
-  private def extensionOf(path: Path): String =
-    val name = path.getFileName.toString
-    val dot = name.lastIndexOf('.')
-    if dot < 0 then "" else name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT)
-
-  private def removeExtension(name: String): String =
-    val dot = name.lastIndexOf('.')
-    if dot < 0 then name else name.substring(0, dot)
 
 object ImageNormalization:
   /** Classify a scan by mean grayscale brightness, preserving ambiguous midtones for review. */
@@ -159,17 +62,6 @@ object ImageNormalization:
         x += 1
       y += 1
     encode(image, if filename.toLowerCase.endsWith(".png") then "png" else "jpeg")
-
-  /** Render each PDF page to a numbered PNG image. */
-  def renderPdf(bytes: Array[Byte], settings: PdfRenderSettings): Vector[(String, Array[Byte])] =
-    val document = Loader.loadPDF(bytes)
-    try
-      val renderer = new PDFRenderer(document)
-      (0 until document.getNumberOfPages).iterator.map { index =>
-        val image = renderer.renderImageWithDPI(index, settings.dpi.toFloat)
-        f"${index + 1}%03d.png" -> encode(image, "png")
-      }.toVector
-    finally document.close()
 
   /** Assess an image and encode an inverted copy only when classification or an override requests it. */
   def normalize(

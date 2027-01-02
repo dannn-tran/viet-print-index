@@ -14,10 +14,10 @@ values; HTTP, transport, and local filesystem failures use the effect error
 channel.
 
 PDF rendering, image brightness classification, and image inversion live in
-the standalone `vpi.images` capability package. `ImageNormalizationJob`
-normalizes supported files from one local root into a separate output root;
-lower-level operations are also available for callers that own selection or
-storage policies.
+the standalone `vpi.images` capability package. The document-helper-owned
+`ImageNormalizationJob` composes those capabilities with local filesystem
+selection and publishing, normalizing supported files from one root into a
+separate output root.
 
 The workflow depends on three capabilities: `PipelineState`,
 `OcrBatchSubmitter`, and `OcrOutputStorage`. `JsonlPipelineState` provides the
