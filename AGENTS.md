@@ -17,6 +17,22 @@ control flow, interfaces, effects, and failure modes are evident to a reader.
 - Keep presentation at the outermost boundary. Library and workflow functions
   return typed values; CLI/UI code formats, prints, or displays them.
 
+## Separate reusable capabilities from application workflows
+
+- A capability package owns a focused operation and the resources required to
+  perform it. An application workflow owns selection, ordering, output naming,
+  destination paths, publishing, and coordination between capabilities.
+- Keep workflow jobs out of reusable capability packages. A filesystem job
+  that walks a configured root and decides where results go belongs to the
+  application layer, even when it calls a package named for that capability.
+- Keep capability outputs semantic. A renderer should report page data or
+  indices; a workflow should choose filenames and destinations unless naming
+  is an invariant of the rendered format itself.
+- Make expensive resources incremental where practical. Prefer file-backed
+  input APIs and page/item-at-a-time processing over loading an entire source
+  and retaining every generated result. Keep the resource lifetime explicit
+  and release each result before requesting the next one where possible.
+
 ## Model valid states and variants explicitly
 
 - Prefer immutable `@dataclass(frozen=True)` values for stable domain data.

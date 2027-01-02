@@ -1,6 +1,7 @@
 package document.helper
 
 import java.nio.file.{Files, Path, StandardCopyOption}
+import scala.util.Using
 import scala.jdk.CollectionConverters.*
 import vpi.images.{ImageNormalization, PdfPageRenderer, PdfRenderSettings}
 
@@ -42,38 +43,44 @@ final class ImageNormalizationJob:
     var inverted = 0
     var needsReview = 0
     val normalizedFiles = Vector.newBuilder[NormalizedImageFile]
+
+    def recordOutput(
+        sourceRelative: Path,
+        outputRelative: Path,
+        normalized: vpi.images.NormalizedImage,
+    ): Unit =
+      val target = outputRoot.resolve(outputRelative).normalize()
+      require(target.startsWith(outputRoot), s"normalized path escapes output root: $outputRelative")
+      if !Files.isRegularFile(target) then
+        Files.createDirectories(target.getParent)
+        publish(target, normalized.bytes)
+        written += 1
+        if normalized.assessment.inverted then inverted += 1
+        if normalized.assessment.needsReview then needsReview += 1
+      normalizedFiles += NormalizedImageFile(
+        sourceRelative,
+        outputRelative,
+        normalized.assessment.inverted,
+        normalized.assessment.needsReview,
+      )
+
     files.foreach { source =>
       val relative = inputRoot.relativize(source)
       val extension = extensionOf(source)
-      val bytes = Files.readAllBytes(source)
-      val outputs =
-        if extension == "pdf" then
-          val base = relative.resolveSibling(removeExtension(relative.getFileName.toString))
-          PdfPageRenderer.render(bytes, settings.pdf).map { page =>
-            val normalized = ImageNormalization.normalize(page.bytes, page.filename)
-            (base.resolve(normalized.filename), normalized)
+      if extension == "pdf" then
+        val base = relative.resolveSibling(removeExtension(relative.getFileName.toString))
+        Using.resource(PdfPageRenderer.open(source, settings.pdf)) { renderer =>
+          (0 until renderer.pageCount).foreach { pageIndex =>
+            val filename = f"${pageIndex + 1}%03d.png"
+            val pageBytes = renderer.renderPng(pageIndex)
+            val normalized = ImageNormalization.normalize(pageBytes, filename)
+            recordOutput(relative, base.resolve(normalized.filename), normalized)
           }
-        else if Set("png", "jpg", "jpeg").contains(extension) then
-          val normalized = ImageNormalization.normalize(bytes, relative.getFileName.toString)
-          Vector((relative.resolveSibling(normalized.filename), normalized))
-        else Vector.empty
-
-      outputs.foreach { case (outputRelative, normalized) =>
-        val target = outputRoot.resolve(outputRelative).normalize()
-        require(target.startsWith(outputRoot), s"normalized path escapes output root: $outputRelative")
-        if !Files.isRegularFile(target) then
-          Files.createDirectories(target.getParent)
-          publish(target, normalized.bytes)
-          written += 1
-          if normalized.assessment.inverted then inverted += 1
-          if normalized.assessment.needsReview then needsReview += 1
-        normalizedFiles += NormalizedImageFile(
-          relative,
-          outputRelative,
-          normalized.assessment.inverted,
-          normalized.assessment.needsReview,
-        )
-      }
+        }
+      else if Set("png", "jpg", "jpeg").contains(extension) then
+        val bytes = Files.readAllBytes(source)
+        val normalized = ImageNormalization.normalize(bytes, relative.getFileName.toString)
+        recordOutput(relative, relative.resolveSibling(normalized.filename), normalized)
     }
     ImageNormalizationSummary(files.size, written, inverted, needsReview, normalizedFiles.result())
 

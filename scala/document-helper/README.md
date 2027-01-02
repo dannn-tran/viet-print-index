@@ -17,7 +17,8 @@ PDF rendering, image brightness classification, and image inversion live in
 the standalone `vpi.images` capability package. The document-helper-owned
 `ImageNormalizationJob` composes those capabilities with local filesystem
 selection and publishing, normalizing supported files from one root into a
-separate output root.
+separate output root. It renders and publishes PDF pages one at a time to avoid
+retaining every rendered page in memory.
 
 The workflow depends on three capabilities: `PipelineState`,
 `OcrBatchSubmitter`, and `OcrOutputStorage`. `JsonlPipelineState` provides the
